@@ -80,7 +80,7 @@ pytest; TypeScript, React, canvas, vitest.
 - Produces: the test helpers below, which Tasks 2 and 4 import. `apps/eval`
   tests copy what they need, because the two test folders share no modules.
 
-- [ ] **Step 1: Write the fixture**
+- [x] **Step 1: Write the fixture**
 
 ```python
 """Strummed and picked notes in standard tuning, for tests."""
@@ -111,7 +111,7 @@ def strums(start: float, *chords: str) -> list[TabNote]:
     ]
 ```
 
-- [ ] **Step 2: Write the failing tests** in `test_strumming.py`
+- [x] **Step 2: Write the failing tests** in `test_strumming.py`
 
 ```python
 def runs(notes: list[TabNote]) -> list[list[int]]:
@@ -139,21 +139,21 @@ def test_one_group_between_strums_is_allowed_and_two_are_not() -> None:
     assert len(runs([*first, pick(1.7, 0, 3), pick(1.8, 1, 2), *second])) == 2
 ```
 
-- [ ] **Step 3: Run them to see them fail**
+- [x] **Step 3: Run them to see them fail**
 
 Run: `uv run pytest apps/worker/tests/test_strumming.py -v`
 Expected: collection error, no module `guitarvis_worker.onsets`
 
-- [ ] **Step 4: Move `_strums` out of `loudness.py`** into `onsets.py` as `onset_groups`, body unchanged. Its docstring keeps the notes on anchoring and on groups that can differ from the mapper's voicings. `loudness.py` imports it, and its unused imports go.
+- [x] **Step 4: Move `_strums` out of `loudness.py`** into `onsets.py` as `onset_groups`, body unchanged. Its docstring keeps the notes on anchoring and on groups that can differ from the mapper's voicings. `loudness.py` imports it, and its unused imports go.
 
-- [ ] **Step 5: Implement `strum_runs`** with module constants `MIN_STRINGS = 3`, `MAX_GAP_SEC = 2.0`, `MAX_BETWEEN = 1`, `MIN_STRUMS = 4`. A strum is a group on at least `MIN_STRINGS` *different* strings. Gaps are measured between groups' first onsets. The module docstring says what `loudness.py`'s does: not a stage, stdlib only, and why it runs after the mapper, with a link to the spec.
+- [x] **Step 5: Implement `strum_runs`** with module constants `MIN_STRINGS = 3`, `MAX_GAP_SEC = 2.0`, `MAX_BETWEEN = 1`, `MIN_STRUMS = 4`. A strum is a group on at least `MIN_STRINGS` *different* strings. Gaps are measured between groups' first onsets. The module docstring says what `loudness.py`'s does: not a stage, stdlib only, and why it runs after the mapper, with a link to the spec.
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `uv run pytest apps/worker/tests/test_strumming.py apps/worker/tests/test_loudness.py -v`
 Expected: PASS, with `test_loudness.py` unedited
 
-- [ ] **Step 7: Commit**: `git add apps/worker && git commit -m "feat(014): find runs of strums in placed notes"`
+- [x] **Step 7: Commit**: `git add apps/worker && git commit -m "feat(014): find runs of strums in placed notes"`
 
 ---
 
@@ -181,7 +181,7 @@ def hold_shapes(notes: Sequence[TabNote], string_count: int) -> StrummingResult
 `result.notes` has the same length and order as `notes`, so an index means the
 same note in both.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def frets(text: str) -> tuple[int | None, ...]:
@@ -291,12 +291,12 @@ def test_nothing_strummed_changes_nothing() -> None:
     assert hold_shapes(line, 6) == StrummingResult(line, [])
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `uv run pytest apps/worker/tests/test_strumming.py -v`
 Expected: ImportError, no `hold_shapes`
 
-- [ ] **Step 3: Implement `hold_shapes`**, following *One shape per chord* and *Holding it* in the spec, one private function per rule. Points the spec leaves to be read closely:
+- [x] **Step 3: Implement `hold_shapes`**, following *One shape per chord* and *Holding it* in the spec, one private function per rule. Points the spec leaves to be read closely:
 
   - **Chord split.** `core` is recomputed from the chord's strums before each
     test. "Next" is the next strum of the same run; the last strum uses itself.
@@ -314,12 +314,12 @@ Expected: ImportError, no `hold_shapes`
     strum. A shape ends where the next starts; the last ends with the passage.
   - Read every strum from the original notes, never from ones already moved.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `uv run pytest apps/worker/tests -v -k "strumming or loudness" && uv run ruff check apps/worker && make typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**: `git add apps/worker && git commit -m "feat(014): hold one shape per chord in a strummed passage"`
+- [x] **Step 5: Commit**: `git add apps/worker && git commit -m "feat(014): hold one shape per chord in a strummed passage"`
 
 ---
 
@@ -362,7 +362,7 @@ def score_strumming(
   `{"held_string": <tally>, "switches": {"before", "after", "repeated"}, "drawn_pitch": {"strums", "own_f1", "drawn_f1"}, "chord_changes": <tally>, "strummed": {"seconds", "total", "share"}}`.
   The two F1 values there are means, and `None` with no strums.
 
-- [ ] **Step 1: Write the failing tests** in `test_strumming_score.py`. Copy `pick`, `strum`, `strums`, the chord constants and `DRIFTED` from the worker's tests. Build `Excerpt`s directly, with each `TruthNote` taken from a `TabNote`.
+- [x] **Step 1: Write the failing tests** in `test_strumming_score.py`. Copy `pick`, `strum`, `strums`, the chord constants and `DRIFTED` from the worker's tests. Build `Excerpt`s directly, with each `TruthNote` taken from a `TabNote`.
 
 ```python
 def score(notes, chords, *, truth=None, duration=10.0) -> StrummingScore:
@@ -418,12 +418,12 @@ def test_scores_add() -> None:
   `test_score_full_scores_strumming`: four G strums through stub stages give
   `score.strumming.held == Tally(24, 24)`.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `uv run pytest apps/eval/tests -v`
 Expected: ImportError, no `guitarvis_eval.strumming`
 
-- [ ] **Step 3: Implement the metrics**, as *How it is judged* defines them:
+- [x] **Step 3: Implement the metrics**, as *How it is judged* defines them:
   - **Switches.** Group the mapper's notes once and read both sides by index.
     Compare labels at each group's first onset. Two groups with no chord have
     the same label, so they count.
@@ -440,16 +440,16 @@ Expected: ImportError, no `guitarvis_eval.strumming`
   mode's uses the `pairs` already matched, since holding changes no onset, pitch
   or index. The existing `string` number still scores the mapper's own notes.
 
-- [ ] **Step 4: Print five rows per group** in `_print_table`: held string accuracy, voicing switches as `before → after of repeated`, drawn-pitch F1 as `own → drawn`, chord changes caught, and time marked strummed.
+- [x] **Step 4: Print five rows per group** in `_print_table`: held string accuracy, voicing switches as `before → after of repeated`, drawn-pitch F1 as `own → drawn`, chord changes caught, and time marked strummed.
 
-- [ ] **Step 5: Run the tests and document the metrics**
+- [x] **Step 5: Run the tests and document the metrics**
 
 Run: `uv run pytest apps/eval/tests -v && make lint typecheck`
 Expected: PASS. Then add each metric, in a line, to the two documents above.
 
-- [ ] **Step 6: Commit**: `git add apps/eval eval/results/README.md .claude/skills/eval-harness && git commit -m "feat(014): measure held shapes against GuitarSet"`
+- [x] **Step 6: Commit**: `git add apps/eval eval/results/README.md .claude/skills/eval-harness && git commit -m "feat(014): measure held shapes against GuitarSet"`
 
-- [ ] **Step 7: Check dev, then run the held-out player once**
+- [x] **Step 7: Check dev, then run the held-out player once**
 
   The results file must not say `dirty`, and untracked files count. The two
   `web/tsconfig*.tsbuildinfo` files are build output: add
@@ -465,7 +465,7 @@ make eval ARGS=--full                             # minutes; needs eval-full and
   A dev result far from the spec's table means the code differs from the
   prototype. Find out why **before** running the held-out player.
 
-- [ ] **Step 8: Judge it.** Write `docs/specs/014-strumming/results.md` with this table filled in for both modes, and links to the two results files:
+- [x] **Step 8: Judge it.** Write `docs/specs/014-strumming/results.md` with this table filled in for both modes, and links to the two results files:
 
 | Condition (held-out player) | Exact | Transcribed |
 |---|---|---|
@@ -506,7 +506,7 @@ TabDocument.strummed: list[StrummedPassage] = []
   `frets` has the description `One per string, lowest first. null is not
   played.` `strummed` has `Passages to read as strums. Everything else is picked.`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # test_tabdoc.py
@@ -581,21 +581,21 @@ def test_a_crash_while_finding_strums_costs_only_the_strums(
 
   Move `DRIFTED` into `strum_fixture.py`, so both test files import it.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `uv run pytest packages/core/tests/test_tabdoc.py apps/worker/tests/test_pipeline.py -v`
 Expected: FAIL, `strummed` is an unknown field
 
-- [ ] **Step 3: Add the models**, then run `make schema`.
+- [x] **Step 3: Add the models**, then run `make schema`.
 
-- [ ] **Step 4: Call the helper in `run_pipeline`**, after the mapper and before loudness, only when there are notes. Inside one `try`, call `hold_shapes(tab_notes, len(tuning))` and convert its passages to the document's models; set `tab_notes` and the document's list only if both succeed. `except Exception` logs a warning with `exc_info=True` and adds nothing to `warnings`. Note ids now come from one function, `_note_id(index: int) -> str`, used here and where `Note`s are built. The comment above it says why this is not a stage, as loudness's does.
+- [x] **Step 4: Call the helper in `run_pipeline`**, after the mapper and before loudness, only when there are notes. Inside one `try`, call `hold_shapes(tab_notes, len(tuning))` and convert its passages to the document's models; set `tab_notes` and the document's list only if both succeed. `except Exception` logs a warning with `exc_info=True` and adds nothing to `warnings`. Note ids now come from one function, `_note_id(index: int) -> str`, used here and where `Note`s are built. The comment above it says why this is not a stage, as loudness's does.
 
-- [ ] **Step 5: Run everything Python, and the web contract**
+- [x] **Step 5: Run everything Python, and the web contract**
 
 Run: `uv run pytest packages/core apps/worker && npm --prefix web test`
 Expected: PASS
 
-- [ ] **Step 6: Commit**, then check the generated files are in step: `git add packages apps/worker schema web/src/types .claude/skills/tab-document && git commit -m "feat(014): strummed passages in the tab document"`, then `make schema-check`. Expected: no diff.
+- [x] **Step 6: Commit**, then check the generated files are in step: `git add packages apps/worker schema web/src/types .claude/skills/tab-document && git commit -m "feat(014): strummed passages in the tab document"`, then `make schema-check`. Expected: no diff.
 
 ---
 
@@ -638,7 +638,7 @@ export function readStrums(
 
   `Song` gains `strums: Strums`. `notes` is sorted by onset, as `buildSong` has it.
 
-- [ ] **Step 1: Write the failing tests** in `strums.test.ts`
+- [x] **Step 1: Write the failing tests** in `strums.test.ts`
 
 ```ts
 const FRETS = [3, 2, 0, 0, 0, 3];
@@ -714,19 +714,19 @@ it("ignores a string the tuning lacks, and leaves a strum it cannot read as note
   In `song.test.ts`, the omitted-tracks test also expects `song.strums.drawn`
   and `song.strums.playing` to equal `[]`.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npm --prefix web test`
 Expected: FAIL, cannot find `./strums`
 
-- [ ] **Step 3: Implement `readStrums`**, and call it in `buildSong` with `doc.strummed ?? []`. A strum is readable when at least one of its ids is a note and one of those notes sits on the shape. A picked span runs from the first note onset in a stretch outside every strummed passage, to the next passage's start, or to the last note end after the final passage. A stretch with no onset in it has no span.
+- [x] **Step 3: Implement `readStrums`**, and call it in `buildSong` with `doc.strummed ?? []`. A strum is readable when at least one of its ids is a note and one of those notes sits on the shape. A picked span runs from the first note onset in a stretch outside every strummed passage, to the next passage's start, or to the last note end after the final passage. A stretch with no onset in it has no span.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npm --prefix web test`
 Expected: PASS
 
-- [ ] **Step 5: Commit**: `git add web/src && git commit -m "feat(014): read strummed passages into the song"`
+- [x] **Step 5: Commit**: `git add web/src && git commit -m "feat(014): read strummed passages into the song"`
 
 ---
 
@@ -742,7 +742,7 @@ Expected: PASS
   `Rows` gains `playingY: number | null`, the row between sections and chords,
   null when `song.strums.playing` is empty.
 
-- [ ] **Step 1: Write the failing tests.** Move Task 5's `strummed` helper to `web/src/test/strummed.ts` and import it in both test files.
+- [x] **Step 1: Write the failing tests.** Move Task 5's `strummed` helper to `web/src/test/strummed.ts` and import it in both test files.
 
 ```ts
 describe("strummed passages", () => {
@@ -787,12 +787,12 @@ describe("strummed passages", () => {
 });
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npm --prefix web test`
 Expected: FAIL, `playingY` is undefined and no slashes are drawn
 
-- [ ] **Step 3: Implement it.**
+- [x] **Step 3: Implement it.**
   - In `"strums"` mode, the note loop skips ids in `song.strums.noteIds`. The
     strums in view come from `inWindow`, whose starts and ends both rise.
   - Numbers look like today's fret numbers: the same fonts, paints and knockout.
@@ -803,12 +803,12 @@ Expected: FAIL, `playingY` is undefined and no slashes are drawn
   - Labels use font `label`, paint `muted` and `labelX`, as section labels do. A
     span narrower than its label is not labelled.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npm --prefix web test`
 Expected: PASS, with every existing layout and `views.test.ts` case unedited
 
-- [ ] **Step 5: Commit**: `git add web/src && git commit -m "feat(014): draw strums in the tab"`
+- [x] **Step 5: Commit**: `git add web/src && git commit -m "feat(014): draw strums in the tab"`
 
 ---
 
@@ -825,7 +825,7 @@ Expected: PASS, with every existing layout and `views.test.ts` case unedited
   `StrumSwitch({ mode, onChange })`. `Header` gains required props `mode` and
   `onMode`. `TabStrip` gains a required prop `mode`.
 
-- [ ] **Step 1: Write the failing tests.** `StrumSwitch.test.tsx` mirrors `ViewSwitch.test.tsx` case for case: it opens on Strums, remembers the choice, survives storage that throws, ignores a stored value it does not know, names its group `Tab style`, and keeps a mouse click from taking focus. Then:
+- [x] **Step 1: Write the failing tests.** `StrumSwitch.test.tsx` mirrors `ViewSwitch.test.tsx` case for case: it opens on Strums, remembers the choice, survives storage that throws, ignores a stored value it does not know, names its group `Tab style`, and keeps a mouse click from taking focus. Then:
 
 ```tsx
 // Player.test.tsx
@@ -856,21 +856,21 @@ it("repaints the paused tab when the switch is clicked", async () => {
   only" in storage first if the stub context upsets the guitar. Existing
   `Header.test.tsx` renders gain `mode="strums" onMode={() => {}}`.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npm --prefix web test`
 Expected: FAIL, cannot find `./StrumSwitch`
 
-- [ ] **Step 3: Build it.** `StrumSwitch` follows `ViewSwitch`: the same `segmented` group, `Button`s and storage handling, with `Strums` then `All notes`. `Player` owns the mode beside the view, so a change never rebuilds the engine. `Header` shows the switch only when `song.strums.playing.length > 0`. `TabStrip` passes the mode to `layout` and lists it in its effect's dependencies; subscribing again asks the engine for a frame, which is the repaint.
+- [x] **Step 3: Build it.** `StrumSwitch` follows `ViewSwitch`: the same `segmented` group, `Button`s and storage handling, with `Strums` then `All notes`. `Player` owns the mode beside the view, so a change never rebuilds the engine. `Header` shows the switch only when `song.strums.playing.length > 0`. `TabStrip` passes the mode to `layout` and lists it in its effect's dependencies; subscribing again asks the engine for a frame, which is the repaint.
 
-- [ ] **Step 4: Lay out the header.** It is a three-column grid: title, view switch, back link. Wrap both switches in one `div.switches` (flex, 8 px gap, wrapping) that takes the view switch's cell. Point the `max-width: 899px` rule at `.switches` in place of `.segmented`.
+- [x] **Step 4: Lay out the header.** It is a three-column grid: title, view switch, back link. Wrap both switches in one `div.switches` (flex, 8 px gap, wrapping) that takes the view switch's cell. Point the `max-width: 899px` rule at `.switches` in place of `.segmented`.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `make lint typecheck && npm --prefix web test`
 Expected: PASS
 
-- [ ] **Step 6: Commit**: `git add web/src && git commit -m "feat(014): switch between strums and all notes"`
+- [x] **Step 6: Commit**: `git add web/src && git commit -m "feat(014): switch between strums and all notes"`
 
 ---
 
@@ -880,9 +880,9 @@ Expected: PASS
 - Create: `docs/specs/014-strumming/acceptance.md`
 - Modify: `CLAUDE.md` (*Things that will bite you*), `docs/specs/014-strumming/spec.md` (status), this plan's checkboxes
 
-- [ ] **Step 1: Add one bullet to `CLAUDE.md`**: strummed passages come from `guitarvis_worker/strumming.py`, after stage 4 and not as a stage; its values are from spec 014 and are not tuned by eye; finished jobs keep their old documents until re-uploaded after their job row is deleted.
+- [x] **Step 1: Add one bullet to `CLAUDE.md`**: strummed passages come from `guitarvis_worker/strumming.py`, after stage 4 and not as a stage; its values are from spec 014 and are not tuned by eye; finished jobs keep their old documents until re-uploaded after their job row is deleted.
 
-- [ ] **Step 2: Write `acceptance.md`, blank**, with 011's setup section and these checks:
+- [x] **Step 2: Write `acceptance.md`, blank**, with 011's setup section and these checks:
   - [ ] The shapes follow the chord changes.
   - [ ] Each change between strummed and picked is marked within about a bar.
   - [ ] No picked line is drawn as slashes.
