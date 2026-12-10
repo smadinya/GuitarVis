@@ -7,6 +7,7 @@
  */
 import { hiddenPassages, type Passage } from "./confidence";
 import { NoteCursor } from "./playback/cursor";
+import { readStrums, type Strums } from "./strums";
 import type { Beat, Chord, Note, Section, TabDocument } from "./types/tabDocument";
 
 /** The only document version this client draws. */
@@ -40,6 +41,8 @@ export interface Song {
   warnings: readonly string[];
   /** Sorted, and never overlapping. */
   hidden: readonly HiddenPassage[];
+  /** Strummed passages, as the tab strip draws them. */
+  strums: Strums;
   /** The tab strip's cursors. Another view makes its own. */
   cursor: NoteCursor<Note>;
   chordCursor: NoteCursor<Chord>;
@@ -57,20 +60,23 @@ export function buildSong(doc: TabDocument): Song {
   const notes = byOnset(doc.notes ?? []);
   const chords = byOnset(doc.chords ?? []);
   const sections = byOnset(doc.sections ?? []);
+  const hidden = hiddenPassages(notes);
+  const tuning = doc.instrument.tuning ?? STANDARD_TUNING;
   return {
     title: doc.source.title,
     duration: doc.source.duration_sec,
-    tuning: doc.instrument.tuning ?? STANDARD_TUNING,
+    tuning,
     tempo: typeof tempo === "number" && Number.isFinite(tempo) && tempo > 0 ? tempo : null,
     notes,
     chords,
     sections,
     beats: byOnset(doc.timing.beats ?? []),
     warnings: doc.warnings ?? [],
-    hidden: hiddenPassages(notes).map((passage) => ({
+    hidden: hidden.map((passage) => ({
       ...passage,
       chorded: chords.some((c) => c.t < passage.to && c.t + c.dur > passage.from),
     })),
+    strums: readStrums(doc.strummed ?? [], notes, hidden, tuning.length),
     cursor: new NoteCursor(notes),
     chordCursor: new NoteCursor(chords),
     sectionCursor: new NoteCursor(sections),
