@@ -1,9 +1,14 @@
 """Finding strummed passages in placed notes."""
 
+from dataclasses import replace
+
+import pytest
 from guitarvis_core.contracts import TabNote
+from guitarvis_core.fretboard import pitch_of
+from guitarvis_core.tabdoc import STANDARD_TUNING
 from guitarvis_worker.onsets import onset_groups
-from guitarvis_worker.strumming import strum_runs
-from strum_fixture import G, pick, strums
+from guitarvis_worker.strumming import StrummingResult, hold_shapes, strum_runs
+from strum_fixture import AM, EM, C, D, G, pick, strum, strums
 
 
 def runs(notes: list[TabNote]) -> list[list[int]]:
@@ -19,6 +24,11 @@ def test_an_arpeggio_is_not_strummed() -> None:
     assert runs([pick(0.2 * i, i % 6, 0) for i in range(24)]) == []
 
 
+def test_three_notes_on_two_strings_are_not_a_strum() -> None:
+    group = [(0, 3), (0, 5), (1, 2)]
+    assert runs([pick(0.5 * i, s, f) for i in range(4) for s, f in group]) == []
+
+
 def test_a_run_breaks_at_a_gap_over_two_seconds() -> None:
     first = strums(0, G, G, G, G)  # the last strum starts at 1.5
     assert len(runs(first + strums(3.5, G, G, G, G))) == 1
@@ -29,3 +39,151 @@ def test_one_group_between_strums_is_allowed_and_two_are_not() -> None:
     first, second = strums(0, G, G, G, G), strums(2, G, G, G, G)
     assert runs([*first, pick(1.75, 0, 3), *second]) == [[0, 1, 2, 3, 5, 6, 7, 8]]
     assert len(runs([*first, pick(1.7, 0, 3), pick(1.8, 1, 2), *second])) == 2
+
+
+def frets(text: str) -> tuple[int | None, ...]:
+    return tuple(None if fret == "x" else int(fret) for fret in text)
+
+
+def shown(notes: list[TabNote]) -> list[list[tuple[int | None, ...]]]:
+    """Each passage's shapes, in order."""
+    return [[s.frets for s in p.shapes] for p in hold_shapes(notes, 6).passages]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (G, EM),
+        (C, AM),
+        (EM, C),
+        ("320033", D),
+        (D, "xx0231"),
+        ("x02220", AM),
+        ("022100", EM),  # major to minor
+    ],
+)
+def test_chords_that_share_notes_are_told_apart(first: str, second: str) -> None:
+    notes = strums(0, *[first] * 4, *[second] * 4)
+    assert shown(notes) == [[frets(first), frets(second)]]
+
+
+def test_one_stray_note_does_not_start_a_chord() -> None:
+    notes = strums(0, G, G, G, G)
+    notes[6:12] = strum(0.5, "320005")
+    assert shown(notes) == [[frets(G)]]
+
+
+# Am's E3 and A3 a string lower, as the mapper sometimes places them.
+DRIFTED = [pick(1.0, 1, 7), pick(1.01, 2, 7), pick(1.015, 4, 1), pick(1.02, 5, 0)]
+
+
+def test_a_drifting_strum_is_moved_onto_the_shape() -> None:
+    notes = [*strums(0, AM, AM), *DRIFTED, *strum(1.5, AM)]
+    held = hold_shapes(notes, 6).notes
+
+    assert [(n.string, n.fret) for n in held[10:14]] == [(2, 2), (3, 2), (4, 1), (5, 0)]
+    # Only the string and the fret may change, and the pitch still agrees.
+    assert [replace(n, string=0, fret=0) for n in held] == [
+        replace(n, string=0, fret=0) for n in notes
+    ]
+    assert all(pitch_of(n.string, n.fret, STANDARD_TUNING) == n.midi for n in held)
+
+
+def test_a_strum_that_cannot_take_the_shape_is_left_as_notes() -> None:
+    # A3 belongs on the G string, but a stray E4 holds that string.
+    odd = [pick(1.0, 1, 0), pick(1.0, 2, 7), pick(1.0, 3, 9), pick(1.0, 5, 0)]
+    result = hold_shapes([*strums(0, AM, AM), *odd, *strums(1.5, AM, AM)], 6)
+
+    assert result.notes[10:14] == odd
+    [passage] = result.passages
+    onsets = [s.onset for s in passage.shapes[0].strums]
+    assert onsets == pytest.approx([0.005, 0.505, 1.505, 2.005])
+
+
+def test_a_chord_that_returns_is_played_the_same_way() -> None:
+    low = [(1, 3), (2, 2), (3, 0), (4, 1)]
+    high = [(0, 8), (1, 7), (2, 5), (3, 5)]  # the same four pitches
+    notes = [
+        *[pick(0.5 * i, s, f) for i in range(2) for s, f in low],
+        *strums(1, D, D),
+        *[pick(2 + 0.5 * i, s, f) for i in range(2) for s, f in high],
+    ]
+    assert shown(notes) == [[frets("x3201x"), frets(D), frets("x3201x")]]
+
+
+def test_one_song_holds_strummed_and_picked_passages() -> None:
+    line = [pick(2 + 0.25 * i, 4, i % 5) for i in range(8)]
+    notes = [*strums(0, G, G, G, G), *line, *strums(4, D, D, D, D)]
+    result = hold_shapes(notes, 6)
+
+    first, second = result.passages
+    assert (first.onset, second.onset) == (0.0, pytest.approx(4.01))
+    assert first.onset + first.duration <= line[0].onset
+    assert result.notes[24:32] == line
+
+
+def test_a_passage_ends_at_the_next_onset_or_its_last_note() -> None:
+    notes = strums(0, G, G, G, G)
+    [alone] = hold_shapes(notes, 6).passages
+    assert alone.duration == pytest.approx(1.925)  # the high string ends last
+    [cut] = hold_shapes([*notes, pick(1.7, 4, 3)], 6).passages
+    assert cut.duration == pytest.approx(1.7)
+
+
+def test_frets_has_an_entry_for_every_string() -> None:
+    [passage] = hold_shapes(strums(0, G, G, G, G), 7).passages
+    assert passage.shapes[0].frets == (3, 2, 0, 0, 0, 3, None)
+
+
+def test_input_order_does_not_matter_and_is_kept() -> None:
+    notes = strums(0, G, G, G, G)[::-1]
+    result = hold_shapes(notes, 6)
+    assert result.notes == notes
+    assert result.passages[0].shapes[0].frets == frets(G)
+
+
+def test_nothing_strummed_changes_nothing() -> None:
+    assert hold_shapes([], 6) == StrummingResult([], [])
+    line = [pick(0.3 * i, 5, i % 5) for i in range(12)]
+    assert hold_shapes(line, 6) == StrummingResult(line, [])
+
+
+def test_moves_in_one_strum_are_decided_together() -> None:
+    chord = "x02250"  # E4 on both the B and the high E string
+    # Both E4s are elsewhere, one sharing the D string until it moves.
+    stray = [pick(1.0, 1, 0), pick(1.0, 2, 2), pick(1.01, 3, 9), pick(1.02, 2, 14)]
+    result = hold_shapes([*strums(0, chord, chord), *stray, *strum(1.5, chord)], 6)
+
+    moved = [(n.string, n.fret) for n in result.notes[10:14]]
+    assert moved == [(1, 0), (2, 2), (4, 5), (5, 0)]
+    assert len(result.passages[0].shapes[0].strums) == 4
+
+
+def test_an_earlier_shape_no_strum_can_take_is_not_reused() -> None:
+    low = [(1, 3), (2, 2), (3, 0), (4, 1)]
+    high = [(0, 8), (1, 7), (2, 5), (3, 5)]  # the same four pitches
+    notes = [
+        *[pick(0.5 * i, s, f) for i in range(2) for s, f in low],
+        *strums(1, D, D),
+        # A different stray each time holds the B string, where C4 would go.
+        *[pick(2 + 0.5 * i, s, f) for i in range(4) for s, f in [*high, (4, 6 + i)]],
+    ]
+    assert shown(notes) == [[frets("x3201x"), frets(D), frets("8755xx")]]
+    assert hold_shapes(notes, 6).notes == notes
+
+
+@pytest.mark.parametrize(("after", "starts"), [(4, [0.0, 3.0]), (3, [0.0])])
+def test_a_chord_without_a_shape_splits_the_passage(
+    after: int, starts: list[float]
+) -> None:
+    # Two notes on the D string in every strum, so none can give the shape.
+    mixed = [n for t in (2.0, 2.5) for n in [*strum(t, D), pick(t + 0.03, 2, 12)]]
+    last = strums(3, *[G] * after)
+    last[-1] = pick(last[-1].onset, 4, 8)  # G4 a string lower
+    notes = [*strums(0, G, G, G, G), *mixed, *last]
+    result = hold_shapes(notes, 6)
+
+    assert [p.onset for p in result.passages] == pytest.approx(starts)
+    assert result.passages[0].duration == pytest.approx(1.925)
+    # Only a piece with four strums is held, so only there does G4 move back.
+    assert (result.notes == notes) == (after < 4)
