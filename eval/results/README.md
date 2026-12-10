@@ -25,4 +25,18 @@ Metrics, per the design spec:
   note still sounds more than 30ms later, per 1000 placed notes. The truth
   scores zero. Oracle mode also reports the baseline's.
 
+Under `strumming`, what holding one shape per chord gains and costs (spec 014):
+
+- **held string accuracy** — string accuracy after holding. `string` above
+  still scores the mapper's own notes, so old files stay comparable.
+- **voicing switches** — pitches repeated by neighbouring onset groups of three
+  or more notes, under one performed chord, that change string, before and
+  after holding.
+- **drawn-pitch F1** — a listed strum's pitches against the true notes from
+  50ms before it to 100ms after, averaged over strums: its own notes, then the
+  shape drawn for it.
+- **chord changes caught** — of neighbouring strums in a passage whose
+  performed chords differ, the share where the second starts a new shape.
+- **time marked strummed** — strummed passages as a share of the excerpts' time.
+
 These numbers are measured, never gated. No CI job may read them.

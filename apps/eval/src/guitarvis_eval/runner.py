@@ -12,9 +12,11 @@ from guitarvis_core.contracts import (
     FretboardMapper,
     NoteEvent,
     StructureAnalyzer,
+    TabNote,
     Transcriber,
 )
 from guitarvis_core.tabdoc import STANDARD_TUNING
+from guitarvis_worker.strumming import hold_shapes
 
 from guitarvis_eval.calibration import (
     BANDS,
@@ -32,6 +34,7 @@ from guitarvis_eval.metrics import (
     oracle_string_tally,
     same_string_overlaps,
 )
+from guitarvis_eval.strumming import StrummingScore, score_strumming
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,7 @@ class ExcerptScore:
     chord_confidence: ConfidenceBands | None = None  # full mode only
     overlaps: Overlaps | None = None  # the mapper's placed notes
     baseline_overlaps: Overlaps | None = None  # oracle mode only
+    strumming: StrummingScore | None = None  # the placed notes, once held
 
 
 def score_oracle(
@@ -58,6 +62,7 @@ def score_oracle(
     ]
     placed = mapper.assign(events, STANDARD_TUNING).notes
     baseline_placed = baseline.assign(events, STANDARD_TUNING).notes
+    result = hold_shapes(placed, len(STANDARD_TUNING))
     return ExcerptScore(
         name=excerpt.name,
         style=excerpt.style,
@@ -65,6 +70,9 @@ def score_oracle(
         baseline_strings=oracle_string_tally(excerpt.notes, baseline_placed),
         overlaps=same_string_overlaps(placed),
         baseline_overlaps=same_string_overlaps(baseline_placed),
+        strumming=score_strumming(
+            excerpt, placed, result, oracle_string_tally(excerpt.notes, result.notes)
+        ),
     )
 
 
@@ -94,14 +102,13 @@ def score_full(
     heard = match_notes(excerpt.notes, events)
     placed = mapper.assign(events, STANDARD_TUNING).notes
     pairs = match_notes(excerpt.notes, placed)
+    # Holding changes no onset, pitch or index, so the pairs still stand.
+    result = hold_shapes(placed, len(STANDARD_TUNING))
     structure = analyzer.analyze(audio, audio) if analyzer is not None else None
     return ExcerptScore(
         name=excerpt.name,
         style=excerpt.style,
-        strings=Tally(
-            correct=sum(excerpt.notes[t].string == placed[e].string for t, e in pairs),
-            total=len(pairs),
-        ),
+        strings=_paired_strings(excerpt, placed, pairs),
         notes=NoteCounts(
             matched=len(heard), truth=len(excerpt.notes), estimated=len(events)
         ),
@@ -117,6 +124,18 @@ def score_full(
             else None
         ),
         overlaps=same_string_overlaps(placed),
+        strumming=score_strumming(
+            excerpt, placed, result, _paired_strings(excerpt, result.notes, pairs)
+        ),
+    )
+
+
+def _paired_strings(
+    excerpt: Excerpt, notes: Sequence[TabNote], pairs: Sequence[tuple[int, int]]
+) -> Tally:
+    return Tally(
+        correct=sum(excerpt.notes[t].string == notes[e].string for t, e in pairs),
+        total=len(pairs),
     )
 
 
@@ -155,6 +174,9 @@ def _total(
     ]
     if baseline_overlaps:
         out["baseline_overlaps"] = _overlaps(sum(baseline_overlaps, Overlaps()))
+    strumming = [s.strumming for s in scores if s.strumming is not None]
+    if strumming:
+        out["strumming"] = _strumming(sum(strumming, StrummingScore()))
     counts = [s.notes for s in scores if s.notes is not None]
     if counts:
         notes = sum(counts, NoteCounts())
@@ -197,6 +219,29 @@ def _overlaps(overlaps: Overlaps) -> dict[str, object]:
         "count": overlaps.count,
         "notes": overlaps.notes,
         "per_1000": overlaps.per_thousand,
+    }
+
+
+def _strumming(score: StrummingScore) -> dict[str, object]:
+    strums, total = score.strums, score.total_sec
+    return {
+        "held_string": _tally(score.held),
+        "switches": {
+            "before": score.switches_before,
+            "after": score.switches_after,
+            "repeated": score.repeated,
+        },
+        "drawn_pitch": {
+            "strums": strums,
+            "own_f1": score.own_f1 / strums if strums else None,
+            "drawn_f1": score.drawn_f1 / strums if strums else None,
+        },
+        "chord_changes": _tally(score.changes),
+        "strummed": {
+            "seconds": score.strummed_sec,
+            "total": total,
+            "share": score.strummed_sec / total if total else None,
+        },
     }
 
 

@@ -169,6 +169,30 @@ def test_score_full_without_an_analyzer_scores_no_chords(tmp_path: Path) -> None
     assert score.confidence is not None  # the transcriber's bands still count
 
 
+def test_score_full_scores_strumming(tmp_path: Path) -> None:
+    pytest.importorskip("mir_eval")
+    # Four strums of an open G, 320003.
+    notes = [
+        (0.5 * i + 0.005 * string, 0.4, float(midi), string)
+        for i in range(4)
+        for string, midi in enumerate((43, 47, 50, 55, 59, 67))
+    ]
+    excerpt = read_jams(write_jams(tmp_path, "05_a_comp", notes=notes))
+
+    score = score_full(
+        excerpt,
+        tmp_path / "05_a_comp_mic.wav",
+        transcriber=EchoTranscriber(
+            [NoteEvent(t, d, round(midi), 0.9) for t, d, midi, _ in notes]
+        ),
+        analyzer=None,
+        mapper=ViterbiFretboardMapper(),
+    )
+
+    assert score.strumming is not None
+    assert score.strumming.held == Tally(24, 24)
+
+
 def test_full_mode_without_mir_eval_says_what_to_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
