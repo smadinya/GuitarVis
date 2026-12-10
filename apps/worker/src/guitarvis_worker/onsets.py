@@ -14,8 +14,10 @@ def onset_groups(notes: Sequence[TabNote]) -> list[list[int]]:
 
     The groups are of the notes the mapper kept, so they can differ from its
     voicings. If it dropped a voicing's first note, the rest anchor on the
-    next one, and may take in the start of the next voicing. That costs only
-    a shared swing size, in a rare case.
+    next one, and may take in the start of the next voicing. This is rare. It
+    costs loudness a shared swing size. It can give strumming a strum that
+    mixes two fingerings, so a strum with two notes on one string never sets a
+    shape there.
     """
     groups: list[list[int]] = []
     first = 0.0

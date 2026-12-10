@@ -34,9 +34,11 @@ Under `strumming`, what holding one shape per chord gains and costs (spec 014):
   after holding.
 - **drawn-pitch F1** — a listed strum's pitches against the true notes from
   50ms before it to 100ms after, averaged over strums: its own notes, then the
-  shape drawn for it.
+  shape drawn for it. Strums with no true note in that time are skipped.
 - **chord changes caught** — of neighbouring strums in a passage whose
   performed chords differ, the share where the second starts a new shape.
+  Changes to or from no chord are not counted. Each strum's chord is read 30ms
+  after it starts, since a strum can come just before its annotation.
 - **time marked strummed** — strummed passages as a share of the excerpts' time.
 
 These numbers are measured, never gated. No CI job may read them.

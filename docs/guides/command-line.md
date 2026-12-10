@@ -53,6 +53,7 @@ Shortened:
   ],
   "chords": [ { "t": 0.07, "dur": 1.254, "symbol": "F", "confidence": 0.616 } ],
   "sections": [],
+  "strummed": ["…"],
   "warnings": ["5 notes in chords no hand could play were dropped."]
 }
 ```
