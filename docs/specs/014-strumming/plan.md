@@ -196,8 +196,13 @@ def shown(notes: list[TabNote]) -> list[list[tuple[int | None, ...]]]:
 @pytest.mark.parametrize(
     ("first", "second"),
     [
-        (G, EM), (C, AM), (EM, C), ("320033", D),
-        (D, "xx0231"), ("x02220", AM), ("022100", EM),  # major to minor
+        (G, EM),
+        (C, AM),
+        (EM, C),
+        ("320033", D),
+        (D, "xx0231"),
+        ("x02220", AM),
+        ("022100", EM),  # major to minor
     ],
 )
 def test_chords_that_share_notes_are_told_apart(first: str, second: str) -> None:
@@ -380,13 +385,17 @@ def test_two_held_chords() -> None:
 
 
 def test_switches_fall_when_a_drifting_strum_is_held() -> None:
-    s = score([*strums(0, AM, AM), *DRIFTED, *strum(1.5, AM)], [TruthChord(0, 2, "A:min")])
+    s = score(
+        [*strums(0, AM, AM), *DRIFTED, *strum(1.5, AM)], [TruthChord(0, 2, "A:min")]
+    )
     assert (s.repeated, s.switches_before, s.switches_after) == (13, 4, 0)
 
 
 def test_a_chord_change_the_rule_misses_is_counted() -> None:
     # The notes never change, but the label does.
-    s = score(strums(0, G, G, G, G), [TruthChord(0, 1, "G:maj"), TruthChord(1, 2, "E:min")])
+    s = score(
+        strums(0, G, G, G, G), [TruthChord(0, 1, "G:maj"), TruthChord(1, 2, "E:min")]
+    )
     assert s.changes == Tally(0, 1)
 
 
@@ -398,7 +407,9 @@ def test_the_drawn_shape_is_scored_against_what_was_played() -> None:
 
 
 def test_scores_add() -> None:
-    total = StrummingScore(repeated=3, own_f1=0.5) + StrummingScore(repeated=4, own_f1=1.0)
+    total = StrummingScore(repeated=3, own_f1=0.5) + StrummingScore(
+        repeated=4, own_f1=1.0
+    )
     assert (total.repeated, total.own_f1) == (7, 1.5)
 ```
 
@@ -502,9 +513,18 @@ TabDocument.strummed: list[StrummedPassage] = []
 def test_a_strummed_passage_round_trips() -> None:
     raw = load_fixture()
     raw["strummed"] = [
-        {"t": 0.0, "dur": 2.0, "shapes": [
-            {"t": 0.0, "dur": 2.0, "frets": [0, 2, 2, 0, 0, None],
-             "strums": [{"t": 0.0, "note_ids": ["n_0000", "n_0001"]}]}]}
+        {
+            "t": 0.0,
+            "dur": 2.0,
+            "shapes": [
+                {
+                    "t": 0.0,
+                    "dur": 2.0,
+                    "frets": [0, 2, 2, 0, 0, None],
+                    "strums": [{"t": 0.0, "note_ids": ["n_0000", "n_0001"]}],
+                }
+            ],
+        }
     ]
     assert json.loads(TabDocument.model_validate(raw).model_dump_json()) == raw
 
@@ -529,7 +549,12 @@ def test_strums_reach_the_document(tmp_path: Path) -> None:
 def test_the_document_carries_the_held_fingering(tmp_path: Path) -> None:
     notes = [*strums(0, AM, AM), *DRIFTED, *strum(1.5, AM)]
     doc = run(tmp_path, mapper=StubMapper(notes))
-    assert [(n.string, n.fret) for n in doc.notes[10:14]] == [(2, 2), (3, 2), (4, 1), (5, 0)]
+    assert [(n.string, n.fret) for n in doc.notes[10:14]] == [
+        (2, 2),
+        (3, 2),
+        (4, 1),
+        (5, 0),
+    ]
 
 
 def test_a_crash_while_finding_strums_costs_only_the_strums(
@@ -547,7 +572,9 @@ def test_a_crash_while_finding_strums_costs_only_the_strums(
     )
 
     assert doc.strummed == []
-    assert [(n.string, n.fret) for n in doc.notes] == [(n.string, n.fret) for n in before]
+    assert [(n.string, n.fret) for n in doc.notes] == [
+        (n.string, n.fret) for n in before
+    ]
     assert doc.warnings == []
     assert "strum" in caplog.text
 ```
