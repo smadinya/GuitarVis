@@ -127,6 +127,16 @@ def test_groups_with_different_chords_are_not_compared() -> None:
     assert (s.repeated, s.switches_before) == (0, 0)
 
 
+def test_a_group_s_chord_is_read_at_its_first_onset() -> None:
+    # The second group starts 20 ms before the new chord's annotation, so it is
+    # still under the first. Only a chord change reads its label later.
+    chords = [TruthChord(0, 0.52, "A:min"), TruthChord(0.52, 2, "C:maj")]
+    first = [pick(0, 0, 3), pick(0, 1, 0), pick(0, 1, 12)]
+    second = [pick(0.5, 0, 3), pick(0.5, 0, 5), pick(0.53, 1, 12)]
+    s = score([*first, *second], chords)
+    assert (s.repeated, s.switches_before, s.switches_after) == (3, 1, 1)
+
+
 def test_groups_with_no_chord_are_compared() -> None:
     s = score([*strums(0.5, AM), *DRIFTED], [])
     assert (s.repeated, s.switches_before) == (4, 2)
