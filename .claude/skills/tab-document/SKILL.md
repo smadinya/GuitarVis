@@ -37,7 +37,7 @@ document in-repo, through the generated TypeScript types or by calling
 raw JSON against the *committed JSON Schema* independently — a future iOS
 client bundling `schema/tab-document.schema.json`, for instance. Because every
 model uses `extra="forbid"` (`additionalProperties: false` on the root and all
-eight `$defs`) and `Technique` is a closed enum, a v2 document with a new
+eleven `$defs`) and `Technique` is a closed enum, a v2 document with a new
 optional field, or a new `Technique` member, fails whole-document validation
 against a bundled v1 schema. A schema-validating client must still update to
 accept a v1-additive change, even though a `model_validate`-based client does
@@ -70,8 +70,8 @@ editing in v1, the interface's honesty depends entirely on this field. A
 beginner cannot distinguish a wrong tab from a hard passage, and will conclude
 they are bad at guitar.
 
-**Optional tracks are omittable.** `chords`, `sections`, and `timing.beats`
-default to empty. A job that loses chord detection omits the track; it does not
+**Optional tracks are omittable.** `chords`, `sections`, `strummed`, and
+`timing.beats` default to empty. A job that loses chord detection omits the track; it does not
 send empty scaffolding.
 
 ## `extra="forbid"`
@@ -83,7 +83,7 @@ raises a validation error instead of silently dropping the field it does not
 recognise and rendering an incomplete or wrong tab.
 
 This also closes every model's generated JSON Schema
-(`additionalProperties: false` at the root and in all eight `$defs`, plus
+(`additionalProperties: false` at the root and in all eleven `$defs`, plus
 `Technique` as a closed enum). See "When to bump `SCHEMA_VERSION`" above for
 why that makes "additive, no bump" false for a client validating against the
 committed schema file rather than through `TabDocument.model_validate`.

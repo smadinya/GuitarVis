@@ -34,12 +34,17 @@ from guitarvis_core.tabdoc import (
     STANDARD_TUNING,
     Instrument,
     Note,
+    Shape,
     Source,
+    Strum,
+    StrummedPassage,
     TabDocument,
     Timing,
 )
 
 from guitarvis_worker.loudness import measure_loudness
+from guitarvis_worker.strumming import StrummedPassage as HeldPassage
+from guitarvis_worker.strumming import hold_shapes
 
 log = logging.getLogger(__name__)
 
@@ -192,6 +197,21 @@ def run_pipeline(
         tab_notes = fretboard.notes
         warnings.extend(fretboard.warnings)
 
+    # Strummed passages, and each chord in them played one way. Not a stage,
+    # as loudness is not: it works on the notes stage 4 placed, so any
+    # transcriber and any mapper gets it, and it is not cached. Its failure
+    # costs only the strums, so it is logged, not warned about: the tab is as
+    # trustworthy as it was. The notes change only when it succeeds.
+    strummed: list[StrummedPassage] = []
+    if tab_notes:
+        try:
+            held = hold_shapes(tab_notes, len(tuning))
+            strummed = [_passage(p) for p in held.passages]
+            tab_notes = held.notes
+        except Exception:  # degrade, as every stage after separation does
+            log.warning("could not find strums; the tab is all picked", exc_info=True)
+            strummed = []
+
     # Loudness, for how far the guitar's strings swing. Not a stage: it reads
     # the stem stage 1 left at the onsets of the notes stage 4 placed, so any
     # transcriber and any mapper gets it, with nothing to copy. Its failure
@@ -216,7 +236,7 @@ def run_pipeline(
     for index, tab in enumerate(tab_notes):
         try:
             note = Note(
-                id=f"n_{index:04d}",
+                id=_note_id(index),
                 t=tab.onset,
                 dur=tab.duration,
                 midi=tab.midi,
@@ -245,9 +265,34 @@ def run_pipeline(
         notes=notes,
         chords=structure.chords,
         sections=structure.sections,
+        strummed=strummed,
         warnings=warnings,
     )
     # 100 only once every note has passed the invariant and the document
     # exists: a job must never read 100% and then fail.
     report.finish()
     return PipelineResult(document=document, transcribed_note_count=len(events))
+
+
+def _note_id(index: int) -> str:
+    """The id of the note at `index`, for the note and the strums that name it."""
+    return f"n_{index:04d}"
+
+
+def _passage(passage: HeldPassage) -> StrummedPassage:
+    return StrummedPassage(
+        t=passage.onset,
+        dur=passage.duration,
+        shapes=[
+            Shape(
+                t=shape.onset,
+                dur=shape.duration,
+                frets=list(shape.frets),
+                strums=[
+                    Strum(t=strum.onset, note_ids=[_note_id(i) for i in strum.notes])
+                    for strum in shape.strums
+                ],
+            )
+            for shape in passage.shapes
+        ],
+    )

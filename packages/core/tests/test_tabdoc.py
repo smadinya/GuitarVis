@@ -129,3 +129,28 @@ def test_warnings_round_trip() -> None:
     assert TabDocument.model_validate_json(doc.model_dump_json()).warnings == [
         "used the 4-stem fallback"
     ]
+
+
+def test_a_strummed_passage_round_trips() -> None:
+    raw = load_fixture()
+    raw["strummed"] = [
+        {
+            "t": 0.0,
+            "dur": 2.0,
+            "shapes": [
+                {
+                    "t": 0.0,
+                    "dur": 2.0,
+                    "frets": [0, 2, 2, 0, 0, None],
+                    "strums": [{"t": 0.0, "note_ids": ["n_0000", "n_0001"]}],
+                }
+            ],
+        }
+    ]
+    assert json.loads(TabDocument.model_validate(raw).model_dump_json()) == raw
+
+
+def test_a_document_without_strummed_still_reads() -> None:
+    raw = load_fixture()
+    del raw["strummed"]
+    assert TabDocument.model_validate(raw).strummed == []

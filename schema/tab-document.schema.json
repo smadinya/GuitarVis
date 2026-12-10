@@ -172,6 +172,47 @@
       "title": "Section",
       "type": "object"
     },
+    "Shape": {
+      "additionalProperties": false,
+      "properties": {
+        "dur": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "frets": {
+          "description": "One per string, lowest first. null is not played.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "strums": {
+          "items": {
+            "$ref": "#/$defs/Strum"
+          },
+          "type": "array"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "dur",
+        "frets",
+        "strums"
+      ],
+      "title": "Shape",
+      "type": "object"
+    },
     "Source": {
       "additionalProperties": false,
       "properties": {
@@ -192,6 +233,54 @@
         "audio_url"
       ],
       "title": "Source",
+      "type": "object"
+    },
+    "Strum": {
+      "additionalProperties": false,
+      "properties": {
+        "note_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "note_ids"
+      ],
+      "title": "Strum",
+      "type": "object"
+    },
+    "StrummedPassage": {
+      "additionalProperties": false,
+      "properties": {
+        "dur": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "shapes": {
+          "items": {
+            "$ref": "#/$defs/Shape"
+          },
+          "type": "array"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "dur",
+        "shapes"
+      ],
+      "title": "StrummedPassage",
       "type": "object"
     },
     "Technique": {
@@ -273,6 +362,13 @@
     },
     "source": {
       "$ref": "#/$defs/Source"
+    },
+    "strummed": {
+      "description": "Passages to read as strums. Everything else is picked.",
+      "items": {
+        "$ref": "#/$defs/StrummedPassage"
+      },
+      "type": "array"
     },
     "timing": {
       "$ref": "#/$defs/Timing"

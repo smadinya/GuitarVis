@@ -1,5 +1,6 @@
 """Finding strummed passages in placed notes."""
 
+import random
 from dataclasses import replace
 
 import pytest
@@ -8,7 +9,7 @@ from guitarvis_core.fretboard import pitch_of
 from guitarvis_core.tabdoc import STANDARD_TUNING
 from guitarvis_worker.onsets import onset_groups
 from guitarvis_worker.strumming import StrummingResult, hold_shapes, strum_runs
-from strum_fixture import AM, EM, C, D, G, pick, strum, strums
+from strum_fixture import AM, DRIFTED, EM, C, D, G, pick, strum, strums
 
 
 def runs(notes: list[TabNote]) -> list[list[int]]:
@@ -71,10 +72,6 @@ def test_one_stray_note_does_not_start_a_chord() -> None:
     notes = strums(0, G, G, G, G)
     notes[6:12] = strum(0.5, "320005")
     assert shown(notes) == [[frets(G)]]
-
-
-# Am's E3 and A3 a string lower, as the mapper sometimes places them.
-DRIFTED = [pick(1.0, 1, 7), pick(1.01, 2, 7), pick(1.015, 4, 1), pick(1.02, 5, 0)]
 
 
 def test_a_drifting_strum_is_moved_onto_the_shape() -> None:
@@ -187,3 +184,114 @@ def test_a_chord_without_a_shape_splits_the_passage(
     assert result.passages[0].duration == pytest.approx(1.925)
     # Only a piece with four strums is held, so only there does G4 move back.
     assert (result.notes == notes) == (after < 4)
+
+
+def test_strum_notes_index_the_callers_order_and_include_strays() -> None:
+    notes = strums(0, D, D, D, D)
+    stray = pick(0.53, 0, 5)  # A2 in the second strum, outside D's shape
+    notes.append(stray)
+    random.Random(7).shuffle(notes)
+    result = hold_shapes(notes, 6)
+
+    [passage] = result.passages
+    [shape] = passage.shapes
+    assert shape.frets == frets("xx0232")
+    held = [[result.notes[i] for i in s.notes] for s in shape.strums]
+    assert [{n.midi for n in strum} for strum in held] == [
+        {50, 57, 62, 66},
+        {45, 50, 57, 62, 66},
+        {50, 57, 62, 66},
+        {50, 57, 62, 66},
+    ]
+    assert {i for s in shape.strums for i in s.notes} == set(range(len(notes)))
+    assert stray in [result.notes[i] for i in shape.strums[1].notes]
+
+
+def test_a_shape_lasts_until_the_next_one_starts() -> None:
+    notes = strums(0, G, G, G, G, EM, EM, EM, EM)
+    [passage] = hold_shapes(notes, 6).passages
+    first, second = passage.shapes
+
+    assert (first.onset, first.duration) == (0.0, pytest.approx(2.0))
+    assert (second.onset, second.duration) == (2.0, pytest.approx(1.925))
+    assert second.onset + second.duration == pytest.approx(
+        passage.onset + passage.duration
+    )
+
+
+def test_a_shape_spans_its_chord_though_the_edge_strums_are_not_held() -> None:
+    def odd(t: float) -> list[TabNote]:
+        # A3 belongs on the G string, but a stray E4 holds that string.
+        return [pick(t, 1, 0), pick(t, 2, 7), pick(t, 3, 9), pick(t, 5, 0)]
+
+    notes = [*strums(0, G, G), *odd(1.0), *strums(1.5, AM, AM, AM), *odd(3.0)]
+    result = hold_shapes(notes, 6)
+
+    [passage] = result.passages
+    first, second = passage.shapes
+    assert result.notes[12:16] == odd(1.0)
+    assert result.notes[-4:] == odd(3.0)
+    assert [s.onset for s in second.strums] == pytest.approx([1.505, 2.005, 2.505])
+    assert (first.onset, first.duration) == (0.0, pytest.approx(1.0))
+    assert (second.onset, second.duration) == (1.0, pytest.approx(2.4))
+    assert passage.duration == pytest.approx(3.4)
+
+
+def test_a_strum_with_no_note_on_the_shape_is_left_out() -> None:
+    def at(t: float, *places: tuple[int, int]) -> list[TabNote]:
+        return [pick(t, s, f) for s, f in places]
+
+    abc = [(1, 0), (2, 2), (3, 2)]  # A2, E3, A3: the shape
+    elsewhere = [(0, 5), (1, 7), (2, 7)]  # the same pitches, off the shape
+    de = [(4, 1), (5, 0)]  # C4 and E4, in the core but not the shape
+    stranger = [(3, 5), (4, 5), (0, 0)]  # C4, E4 and E2
+    notes = [
+        *at(0.0, *abc),
+        *at(0.5, *elsewhere, *de),
+        *at(1.0, *elsewhere, *de),
+        *at(1.5, *abc),
+        *at(2.0, *stranger),
+        *at(2.5, *abc),
+        *at(3.0, *abc),
+    ]
+    result = hold_shapes(notes, 6)
+
+    [passage] = result.passages
+    [shape] = passage.shapes
+    assert shape.frets == frets("x022xx")
+    assert [s.onset for s in shape.strums] == [0.0, 0.5, 1.0, 1.5, 2.5, 3.0]
+    assert [(n.string, n.fret) for n in result.notes[3:6]] == abc
+    assert result.notes[18:21] == notes[18:21]
+
+
+@pytest.mark.parametrize(("ghosts", "frets_are"), [(1, "xx0232"), (2, "5x0232")])
+def test_a_pitch_in_under_a_third_of_the_strums_is_not_in_the_shape(
+    ghosts: int, frets_are: str
+) -> None:
+    notes = strums(0, D, D, D, D)
+    for t in [0.0, 0.5][:ghosts]:
+        notes.append(pick(t, 0, 5))  # A2, outside D
+    [passage] = hold_shapes(notes, 6).passages
+
+    [shape] = passage.shapes
+    assert shape.frets == frets(frets_are)
+    assert sum(len(s.notes) for s in shape.strums) == len(notes)
+
+
+def test_a_chord_that_returns_puts_its_notes_on_the_first_places() -> None:
+    low = [(1, 3), (2, 2), (3, 0), (4, 1)]
+    high = [(0, 8), (1, 7), (2, 5), (3, 5)]  # the same four pitches
+    notes = [
+        *[pick(0.5 * i, s, f) for i in range(2) for s, f in low],
+        *strums(1, D, D),
+        *[pick(2 + 0.5 * i, s, f) for i in range(2) for s, f in high],
+    ]
+    result = hold_shapes(notes, 6)
+
+    assert [(n.string, n.fret) for n in result.notes[16:]] == low * 2
+    assert [n.midi for n in result.notes] == [n.midi for n in notes]
+    [passage] = result.passages
+    assert [s.notes for s in passage.shapes[2].strums] == [
+        (16, 17, 18, 19),
+        (20, 21, 22, 23),
+    ]

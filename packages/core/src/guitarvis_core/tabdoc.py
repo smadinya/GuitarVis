@@ -109,6 +109,33 @@ class Section(Strict):
     label: str
 
 
+class Strum(Strict):
+    t: float = Field(ge=0)
+    note_ids: list[str] = Field(min_length=1)
+
+
+class Shape(Strict):
+    t: float = Field(ge=0)
+    dur: float = Field(ge=0)
+    frets: list[int | None] = Field(
+        description="One per string, lowest first. null is not played."
+    )
+    strums: list[Strum]
+
+    @field_validator("frets")
+    @classmethod
+    def _frets_not_negative(cls, value: list[int | None]) -> list[int | None]:
+        if any(fret is not None and fret < 0 for fret in value):
+            raise ValueError("a fret is 0 or more")
+        return value
+
+
+class StrummedPassage(Strict):
+    t: float = Field(ge=0)
+    dur: float = Field(ge=0)
+    shapes: list[Shape]
+
+
 class TabDocument(Strict):
     schema_version: int = SCHEMA_VERSION
     source: Source
@@ -117,6 +144,10 @@ class TabDocument(Strict):
     notes: list[Note] = Field(default_factory=list)
     chords: list[Chord] = Field(default_factory=list)
     sections: list[Section] = Field(default_factory=list)
+    strummed: list[StrummedPassage] = Field(
+        default_factory=list,
+        description="Passages to read as strums. Everything else is picked.",
+    )
     warnings: list[str] = Field(
         default_factory=list,
         description=(

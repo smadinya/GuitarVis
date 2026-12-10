@@ -24,3 +24,7 @@ def strums(start: float, *chords: str) -> list[TabNote]:
     return [
         note for i, chord in enumerate(chords) for note in strum(start + 0.5 * i, chord)
     ]
+
+
+# Am's E3 and A3 a string lower, as the mapper sometimes places them.
+DRIFTED = [pick(1.0, 1, 7), pick(1.01, 2, 7), pick(1.015, 4, 1), pick(1.02, 5, 0)]
