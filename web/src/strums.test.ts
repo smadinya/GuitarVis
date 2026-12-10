@@ -39,7 +39,7 @@ it("labels strummed and picked stretches in one song", () => {
   const spans = readStrums(a.passages, notes, [], 6).playing;
   expect(spans.map((s) => s.label)).toEqual(["picked", "strummed", "picked"]);
   expect(spans.map((s) => s.t)).toEqual([0.2, 1, 4]);
-  expect(spans[0].t + spans[0].dur).toBeCloseTo(1);
+  expect(spans[0].t + spans[0].dur).toBeCloseTo(0.4);
   expect(spans[2].t + spans[2].dur).toBeCloseTo(5.2);
 });
 
@@ -128,4 +128,11 @@ it("counts the strings played between two strums, not the notes, and not over se
   const bass = [on(0, 1.2), on(1, 1.3), on(0, 1.4), on(2, 1.7), on(3, 2.2)];
   const withBass = [...notes, ...bass].sort((a, b) => a.t - b.t);
   expect(readStrums(passages, withBass, [], 6).drawn.map((s) => s.numbers)).toEqual([true, false, false, false]);
+});
+
+it("ends a picked span when its notes stop, not at the passage after a silence", () => {
+  const { notes, passages } = strummed([40, 40.5, 41, 41.5]);
+  const [span] = readStrums(passages, [picked("p", 2), ...notes], [], 6).playing;
+  expect([span.label, span.t]).toEqual(["picked", 2]);
+  expect(span.dur).toBeCloseTo(0.2);
 });

@@ -137,7 +137,8 @@ function playingSpans(
   for (let k = 0; k <= sorted.length; k++) {
     const stretch = stretches.get(k);
     if (stretch !== undefined) {
-      const to = k < sorted.length ? sorted[k].t : stretch.to;
+      // Not on to the next passage: the silence before it is not picked.
+      const to = Math.min(stretch.to, sorted[k]?.t ?? Number.POSITIVE_INFINITY);
       spans.push({ t: stretch.from, dur: to - stretch.from, label: "picked" });
     }
     if (k < sorted.length) {

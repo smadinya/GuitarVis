@@ -23,6 +23,11 @@ CORE_SHARE = 1 / 2  # of a chord's strums so far, for a pitch to be in its core
 MIN_SHARED = 1 / 2  # of the smaller of a strum and the core, to stay on a chord
 RECURRING_SHARE = 1 / 3  # of a chord's strums, for a pitch to be in its shape
 MIN_SHAPE_NOTES = 3
+# What a hand can hold, as the mapper has it: the frets it spans, and the notes
+# it frets above the one the index finger bars. Copied, because this imports no
+# stage; a test keeps the two the same.
+MAX_SPAN = 4
+MAX_FINGERS_BEYOND_BARRE = 3
 
 # The pitch at each (string, fret) a shape plays.
 type _Places = Mapping[tuple[int, int], int]
@@ -176,7 +181,8 @@ def _own_places(
     """The fingering of the strum the rest of the chord agrees with most.
 
     Pitches that seldom recur are set aside as likely ghosts or bleed. A strum
-    with two notes on one string cannot win, as it may mix two fingerings.
+    with two notes on one string cannot win, as it may mix two fingerings. Nor
+    can one left with too few notes for a shape, however popular they are.
     """
     heard = Counter(pitch for s in strums for pitch in {notes[i].midi for i in s})
     recurring = _in_share(heard, RECURRING_SHARE, len(strums))
@@ -190,11 +196,12 @@ def _own_places(
         for strum in strums
         if len({notes[i].string for i in strum}) == len(strum)
     ]
-    if not candidates:
-        return None
     # `max` keeps the first of equals, so the earliest strum wins a tie.
-    best = max(candidates, key=lambda places: sum(votes[p] for p in places))
-    return best if len(best) >= MIN_SHAPE_NOTES else None
+    return max(
+        (places for places in candidates if len(places) >= MIN_SHAPE_NOTES),
+        key=lambda places: sum(votes[p] for p in places),
+        default=None,
+    )
 
 
 def _passage(
@@ -240,15 +247,16 @@ def _hold_chord(
     """The places to play a chord on, and each strum that can be held there.
 
     An earlier shape with the same pitches comes first, so a chord that returns
-    is played the same way. The chord's own shape always holds at least the
-    strum it came from.
+    is played the same way, unless that would leave out strums that the chord's
+    own shape holds. Its own shape always holds at least the strum it came from.
     """
+    held = _hold_strums(notes, strums, own)
     for places in earlier:
         if set(places.values()) == set(own.values()):
             moved = _hold_strums(notes, strums, places)
-            if moved:
+            if len(moved) >= len(held):
                 return places, moved
-    return own, _hold_strums(notes, strums, own)
+    return own, held
 
 
 def _hold_strums(
@@ -259,7 +267,11 @@ def _hold_strums(
 
 
 def _hold(strum: Sequence[TabNote], places: _Places) -> list[TabNote] | None:
-    """The strum's notes moved onto the shape, or None if it cannot take it."""
+    """The strum's notes moved onto the shape, or None if it cannot take it.
+
+    Notes outside the shape stay where they are, so a move can put two notes on
+    one string, or ask for a chord no hand can play.
+    """
     free = sorted(places.keys() - {(n.string, n.fret) for n in strum})
     held: list[TabNote] = []
     for note in strum:
@@ -271,8 +283,20 @@ def _hold(strum: Sequence[TabNote], places: _Places) -> list[TabNote] | None:
         held.append(note)
     if len({n.string for n in held}) < len(held):
         return None
+    if held != list(strum) and not _playable(held):
+        return None
     on_shape = any((n.string, n.fret) in places for n in held)
     return held if on_shape else None
+
+
+def _playable(strum: Sequence[TabNote]) -> bool:
+    """Whether a hand can hold these places, by the mapper's rule."""
+    fretted = [note.fret for note in strum if note.fret > 0]
+    if not fretted:
+        return True
+    low = min(fretted)
+    beyond_barre = sum(fret > low for fret in fretted)
+    return max(fretted) - low <= MAX_SPAN and beyond_barre <= MAX_FINGERS_BEYOND_BARRE
 
 
 def _end(notes: Sequence[TabNote], groups: Sequence[Sequence[int]], last: int) -> float:

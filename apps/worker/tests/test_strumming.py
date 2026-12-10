@@ -8,7 +8,14 @@ from guitarvis_core.contracts import TabNote
 from guitarvis_core.fretboard import pitch_of
 from guitarvis_core.tabdoc import STANDARD_TUNING
 from guitarvis_worker.onsets import onset_groups
-from guitarvis_worker.strumming import StrummingResult, hold_shapes, strum_runs
+from guitarvis_worker.stages.fretboard import FINGERS_BEYOND_BARRE, MapperCosts
+from guitarvis_worker.strumming import (
+    MAX_FINGERS_BEYOND_BARRE,
+    MAX_SPAN,
+    StrummingResult,
+    hold_shapes,
+    strum_runs,
+)
 from strum_fixture import AM, DRIFTED, EM, C, D, G, pick, strum, strums
 
 
@@ -295,3 +302,56 @@ def test_a_chord_that_returns_puts_its_notes_on_the_first_places() -> None:
         (16, 17, 18, 19),
         (20, 21, 22, 23),
     ]
+
+
+@pytest.mark.parametrize(
+    ("chord", "odd"),
+    [
+        # Moved to the nut, the chord is 8 frets from the melody note.
+        (C, [(0, 8), (1, 7), (2, 5), (3, 5), (5, 10)]),
+        # Moved onto the barre, the bass note needs a fifth finger.
+        ("x24442", [(0, 4), (1, 9), (2, 9), (3, 8), (4, 7)]),
+    ],
+)
+def test_a_strum_no_hand_could_play_on_the_shape_is_left_as_notes(
+    chord: str, odd: list[tuple[int, int]]
+) -> None:
+    before, after = strums(0, chord, chord), strums(1.5, chord, chord)
+    strum_notes = [pick(1.0, string, fret) for string, fret in odd]
+    result = hold_shapes([*before, *strum_notes, *after], 6)
+
+    assert result.notes[len(before) : len(before) + len(odd)] == strum_notes
+    [passage] = result.passages
+    assert [s.frets for s in passage.shapes] == [frets(chord)]
+    assert len(passage.shapes[0].strums) == 4
+
+
+def test_the_hand_is_the_mappers() -> None:
+    # Copied, because the helper imports no stage.
+    assert MapperCosts().max_span == MAX_SPAN
+    assert FINGERS_BEYOND_BARRE == MAX_FINGERS_BEYOND_BARRE
+
+
+def test_a_returning_chord_keeps_its_own_shape_when_that_holds_more_strums() -> None:
+    # The same Am up the neck, under a melody on the string the first one needs.
+    high = [(0, 5), (1, 7), (2, 7), (3, 5)]
+    returning = [high, *([*high, (4, top)] for top in (5, 6, 7, 8, 10))]
+    notes = [
+        *[pick(0.0, s, f) for s, f in [(1, 0), (2, 2), (3, 2), (4, 1)]],
+        *strums(0.5, "xx3211", "xx3211"),
+        *[pick(1.5 + 0.5 * i, s, f) for i, c in enumerate(returning) for s, f in c],
+    ]
+    result = hold_shapes(notes, 6)
+
+    last = result.passages[0].shapes[-1]
+    assert (last.frets, len(last.strums)) == (frets("5775xx"), 6)
+    assert result.notes == notes
+
+
+def test_a_strum_with_too_few_recurring_notes_does_not_cost_the_chord_its_shape() -> (
+    None
+):
+    thin = [[(2, 2), (3, 0), (5, stray)] for stray in (3, 5, 7, 8)]
+    full = [[(1, 7), (2, 5), (3, 5)]] * 2
+    notes = [pick(0.5 * i, s, f) for i, c in enumerate([*thin, *full]) for s, f in c]
+    assert shown(notes) == [[frets("x755xx")]]

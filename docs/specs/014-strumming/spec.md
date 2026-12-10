@@ -154,22 +154,26 @@ The chord's **shape** comes from one of its strums:
    strum puts its remaining notes. The highest score wins, and the earliest
    strum wins a tie. A strum with two notes on one string cannot win: the
    mapper can drop a note, and the regrouped notes may then mix two fingerings.
+   Nor can a strum with fewer than three remaining notes.
 3. The winner's remaining notes are the shape.
 4. If an earlier chord in the passage has a shape with exactly the same
-   pitches, use that shape's places instead.
+   pitches, use that shape's places instead, unless fewer of this chord's
+   strums could be held on them than on its own shape.
 
-A shape needs at least three notes. When too little recurs, or no strum can
-win, the chord is dropped and its strums stay picked notes. The passage splits
-there, and each remaining piece must still have four strums.
+A shape needs at least three notes. When no strum can win, the chord is dropped
+and its strums stay picked notes. The passage splits there, and each remaining
+piece must still have four strums.
 
 ### Holding it
 
 In each strum, a note already on one of the shape's places stays. Any other
 note whose pitch is in the shape moves to a free place with that pitch, the
-lowest string first. If that would put two notes of the strum on one string,
-the strum keeps its fingering and is left out of the document's strums, so it
-is drawn as ordinary notes. So is a strum with no note on the shape. Every
-strum that is listed therefore has at least one note exactly where `frets` says.
+lowest string first. If that would put two notes of the strum on one string, or
+ask for more than the mapper lets a hand play (a span of four frets, and three
+fingers beyond the index finger's barre), the strum keeps its fingering and is
+left out of the document's strums, so it is drawn as ordinary notes. So is a
+strum with no note on the shape. Every strum that is listed therefore has at
+least one note exactly where `frets` says.
 
 Only `string` and `fret` can change. Pitch, timing, confidence, and the number
 and order of notes do not, so invariant 1 holds by construction, and the
@@ -228,8 +232,9 @@ E |--3---/---/-/--|---------------|-----------------|
   hidden only when all its notes are. The next strum after a hidden one shows
   its numbers.
 - **Labels.** A row above the chords reads "strummed" over strummed passages
-  and "picked" over the stretches between them that have notes. A song with no
-  strummed passage has no such row.
+  and "picked" over the stretches between them that have notes. A picked label
+  ends when its notes do, so it does not cover a silence before the next
+  passage. A song with no strummed passage has no such row.
 - **Strums / All notes.** A two-button switch in the header, shown only when the
   song has a strummed passage. "All notes" draws every note as today. The
   choice is remembered in the browser, and the default is "Strums".
