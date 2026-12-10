@@ -9,8 +9,8 @@ import { GuitarBoundary, GuitarChunkError } from "./GuitarBoundary";
 import { Header } from "./Header";
 import { useTransportKeys } from "./keys";
 import { Sections } from "./Sections";
-import { Transport } from "./Transport";
 import { useStoredTabMode } from "./StrumSwitch";
+import { Transport } from "./Transport";
 import { useStoredView } from "./ViewSwitch";
 import { Warnings } from "./Warnings";
 
@@ -38,10 +38,9 @@ export interface PlayerProps {
  * nothing until its effect ran would blink the title out for a frame. The
  * guitar sits above the chord lane and the tab strip, with the sections
  * beside them; each is one more onFrame listener. The transport is docked
- * below them all. The page
- * chooses the view and the tab style here, beside the engine, so a switch never rebuilds the
- * engine: "Tab only" unmounts the guitar, and the audio plays on. The lane
- * stays, since it is not three.js. */
+ * below them all. The page chooses the view and the tab style here, beside
+ * the engine, so a switch never rebuilds the engine: "Tab only" unmounts the
+ * guitar, and the audio plays on. The lane stays, since it is not three.js. */
 export function Player({ song, jobId, createMedia }: PlayerProps) {
   const [engine, setEngine] = useState<PlaybackEngine | null>(null);
   const [view, setView] = useStoredView();

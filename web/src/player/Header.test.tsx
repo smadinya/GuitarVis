@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { buildSong } from "../song";
 import { fakeEngine } from "../test/engine";
 import firstSongJson from "../test/fixtures/first-song.tabdoc.json";
-import type { TabDocument } from "../types/tabDocument";
 import { strummed } from "../test/strummed";
+import type { TabDocument } from "../types/tabDocument";
 import { details, Header, tuningName } from "./Header";
 
 const FIRST_SONG: TabDocument = firstSongJson;

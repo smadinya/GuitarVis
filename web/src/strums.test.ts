@@ -108,3 +108,24 @@ it("shows numbers again at exactly two seconds, and not just before", () => {
   const short = strummed([1, 2, 2.99]);
   expect(readStrums(short.passages, short.notes, [], 6).drawn.map((s) => s.numbers)).toEqual([true, false, false]);
 });
+
+it("shows numbers again after a strum the document leaves out, once", () => {
+  const { notes, passages } = strummed([1, 1.4, 1.8, 2.2, 2.6]);
+  passages[0].shapes[0].strums.splice(2, 1); // 1.8 is drawn as ordinary notes
+  const { drawn } = readStrums(passages, notes, [], 6);
+  expect(drawn.map((s) => [s.t, s.numbers])).toEqual([[1, true], [1.4, false], [2.2, true], [2.6, false]]);
+});
+
+it("does not show numbers again after a bass note between strums", () => {
+  const { notes, passages } = strummed([1, 1.5, 2, 2.5]);
+  const withBass = [...notes, picked("b", 1.25)].sort((a, b) => a.t - b.t);
+  expect(readStrums(passages, withBass, [], 6).drawn.map((s) => s.numbers)).toEqual([true, false, false, false]);
+});
+
+it("counts the strings played between two strums, not the notes, and not over several gaps", () => {
+  const { notes, passages } = strummed([1, 1.5, 2, 2.5]);
+  const on = (string: number, t: number): Note => ({ ...picked(`b${t}`, t), string });
+  const bass = [on(0, 1.2), on(1, 1.3), on(0, 1.4), on(2, 1.7), on(3, 2.2)];
+  const withBass = [...notes, ...bass].sort((a, b) => a.t - b.t);
+  expect(readStrums(passages, withBass, [], 6).drawn.map((s) => s.numbers)).toEqual([true, false, false, false]);
+});

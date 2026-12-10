@@ -219,6 +219,8 @@ E |--3---/---/-/--|---------------|-----------------|
 - **Shape.** A chord's first strum shows its fret numbers, on every string of
   the shape. Later strums show a slash on those strings. The strip scrolls, so
   the numbers show again at the first strum 2 s or more after they last did.
+  They also show again at the first strum after one that could not take the
+  shape, since that one is drawn as ordinary notes.
 - **Notes outside the shape** are not drawn when they are part of a strum.
 - **Notes between strums**, such as a bass note, are drawn as ordinary notes.
 - **Confidence.** A strum is as strong as its most confident note on the

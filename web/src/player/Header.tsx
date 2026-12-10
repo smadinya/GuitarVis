@@ -5,8 +5,8 @@ import type { PlaybackEngine } from "../playback/engine";
 import { STANDARD_TUNING, type Song } from "../song";
 import type { TabMode } from "../strums";
 import { UploadAnother } from "../UploadAnother";
-import { clock } from "./time";
 import { StrumSwitch } from "./StrumSwitch";
+import { clock } from "./time";
 import { ViewSwitch, type PageView } from "./ViewSwitch";
 
 /** "Standard tuning", or the strings' pitches, lowest first: "D A D G B E
@@ -33,10 +33,10 @@ export function details(song: Song, duration: number): string {
 const NEVER = () => () => {};
 
 /** The song page's header: the way back, the title with what is known about
- * the song, and the choice of view, with the choice of tab style
- * beside it when something is strummed. It owns the page's only <h1> once the
- * player is up, and the player shows it before its engine exists, so the
- * title never blinks out between the song page's own and this one.
+ * the song, and the choice of view, with the choice of tab style beside it
+ * when something is strummed. It owns the page's only <h1> once the player is
+ * up, and the player shows it before its engine exists, so the title never
+ * blinks out between the song page's own and this one.
  *
  * The length is the engine's, as the transport's is, and the header reads
  * only that of the engine's state: it renders when the length changes, which
