@@ -4,6 +4,7 @@ import { CHORD_FULL, FADED } from "../confidence";
 import { EMPTY_MESSAGE, UNCLEAR_LABEL } from "../labels";
 import { NoteCursor } from "../playback/cursor";
 import { buildSong, type Song } from "../song";
+import { strummed } from "../test/strummed";
 import firstSongJson from "../test/fixtures/first-song.tabdoc.json";
 import type { Beat, Chord, Note, Section, TabDocument } from "../types/tabDocument";
 import { GLYPH_W, PLAYHEAD_AT, PX_PER_SEC, layout, rowsOf, type DrawOp } from "./layout";
@@ -371,5 +372,46 @@ describe("work per frame", () => {
     expect(lines(ops, "bar").length).toBeGreaterThan(0);
     expect(texts(ops).map((op) => op.text)).toContain("Am");
     expect(texts(ops).map((op) => op.text)).toContain("verse");
+  });
+});
+
+describe("strummed passages", () => {
+  const a = strummed([1, 1.5, 2, 2.5]);
+  const bass = note(2.75, { string: 0, fret: 7 });
+  const song = buildSong(doc({ notes: [...a.notes, bass], strummed: a.passages }));
+  const slashes = (ops: DrawOp[]) =>
+    ops.filter((op): op is Line => op.kind === "line" && op.x1 !== op.x2 && op.y1 !== op.y2);
+
+  it("draws the shape once, then a slash on each of its strings", () => {
+    const ops = layout(song, 0, VIEW, NO_LOOP);
+    expect(frets(ops).map((op) => op.text).sort()).toEqual(["0", "0", "0", "2", "3", "3", "7"]);
+    expect(slashes(ops)).toHaveLength(3 * 6);
+    const middle = slashes(ops).map((op) => Math.round((op.x1 + op.x2) / 2));
+    expect(new Set(middle)).toEqual(new Set([1.5, 2, 2.5].map((t) => PLAYHEAD_X + t * PX_PER_SEC)));
+  });
+
+  it("draws every note, and no slash, in notes mode", () => {
+    const ops = layout(song, 0, VIEW, NO_LOOP, "notes");
+    expect(frets(ops)).toHaveLength(4 * 6 + 1);
+    expect(slashes(ops)).toEqual([]);
+  });
+
+  it("accents the strum that sounds, and dims the ones before it", () => {
+    const ops = slashes(layout(song, 2.1, VIEW, NO_LOOP));
+    expect(ops.filter((op) => op.paint === "accent")).toHaveLength(6);
+    expect(ops[0].alpha).toBeLessThan(1);
+  });
+
+  it("labels the stretches in both modes", () => {
+    for (const mode of ["strums", "notes"] as const) {
+      const words = texts(layout(song, 0, VIEW, NO_LOOP, mode)).map((op) => op.text);
+      expect(words).toContain("strummed");
+    }
+  });
+
+  it("has no label row when nothing is strummed", () => {
+    const plain = buildSong(doc({ notes: [note(1)] }));
+    expect(rowsOf(plain).playingY).toBeNull();
+    expect(rowsOf(song).height).toBeGreaterThan(rowsOf(plain).height);
   });
 });
