@@ -7,6 +7,7 @@ import { buildSong } from "../song";
 import { fakeEngine } from "../test/engine";
 import firstSongJson from "../test/fixtures/first-song.tabdoc.json";
 import type { TabDocument } from "../types/tabDocument";
+import { strummed } from "../test/strummed";
 import { details, Header, tuningName } from "./Header";
 
 const FIRST_SONG: TabDocument = firstSongJson;
@@ -50,15 +51,28 @@ describe("tuningName", () => {
 
 describe("Header", () => {
   it("titles the page, links back to the upload page, and offers the views", () => {
-    render(<Header song={song()} engine={null} view="3d" onView={() => {}} />);
+    render(<Header song={song()} engine={null} view="3d" onView={() => {}} mode="strums" onMode={() => {}} />);
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Test");
     expect(screen.getByRole("link", { name: "Upload another song" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("group", { name: "View" })).toBeTruthy();
   });
 
+  it("offers the tab style only for a song with something strummed", () => {
+    const { notes, passages } = strummed([1, 1.5, 2, 2.5]);
+    const { unmount } = render(<Header song={song()} engine={null} view="3d" onView={() => {}} mode="strums" onMode={() => {}} />);
+    expect(screen.queryByRole("group", { name: "Tab style" })).toBeNull();
+    unmount();
+
+    render(
+      <Header song={song({ notes, strummed: passages })} engine={null} view="3d" onView={() => {}} mode="strums" onMode={() => {}} />,
+    );
+    expect(screen.getByRole("group", { name: "Tab style" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "View" })).toBeTruthy();
+  });
+
   it("gives the document's length while there is no engine", () => {
-    render(<Header song={song()} engine={null} view="3d" onView={() => {}} />);
+    render(<Header song={song()} engine={null} view="3d" onView={() => {}} mode="strums" onMode={() => {}} />);
 
     expect(screen.getByText(/^0:13 · /)).toBeTruthy();
   });
@@ -66,7 +80,7 @@ describe("Header", () => {
   it("gives the length the transport shows: the media's own, once it reports one", () => {
     const doc = song();
     const { engine, media } = fakeEngine(doc);
-    render(<Header song={doc} engine={engine} view="3d" onView={() => {}} />);
+    render(<Header song={doc} engine={engine} view="3d" onView={() => {}} mode="strums" onMode={() => {}} />);
     expect(screen.getByText(/^0:13 · /)).toBeTruthy();
 
     act(() => media.loadMetadata(203)); // the file is longer than the document says
@@ -81,7 +95,7 @@ describe("Header", () => {
     const onRender = vi.fn();
     render(
       <Profiler id="header" onRender={onRender}>
-        <Header song={doc} engine={engine} view="3d" onView={() => {}} />
+        <Header song={doc} engine={engine} view="3d" onView={() => {}} mode="strums" onMode={() => {}} />
       </Profiler>,
     );
     const renders = onRender.mock.calls.length;

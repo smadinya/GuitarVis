@@ -409,6 +409,19 @@ describe("strummed passages", () => {
     }
   });
 
+  it("leaves a span narrower than its label unlabelled", () => {
+    const short = buildSong(doc({ notes: [note(0.9, { dur: 0.1 }), ...a.notes], strummed: a.passages }));
+    expect(short.strums.playing.find((s) => s.label === "picked")?.dur).toBeCloseTo(0.1);
+    const words = texts(layout(short, 0.5, VIEW, NO_LOOP)).map((op) => op.text);
+    expect(words).toContain("strummed");
+    expect(words).not.toContain("picked");
+  });
+
+  it("keeps the label of a long span at the gutter once its start has scrolled off", () => {
+    const [label] = texts(layout(song, 2.5, VIEW, NO_LOOP)).filter((op) => op.text === "strummed");
+    expect(label.x).toBe(22 + 2); // the gutter, and the label inset
+  });
+
   it("has no label row when nothing is strummed", () => {
     const plain = buildSong(doc({ notes: [note(1)] }));
     expect(rowsOf(plain).playingY).toBeNull();

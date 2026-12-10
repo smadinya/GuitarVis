@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { PlaybackEngine } from "../playback/engine";
 import type { Song } from "../song";
+import type { TabMode } from "../strums";
 import { layout, rowsOf, type DrawOp, type Font, type Paint } from "./layout";
 
 /** layout() sizes chord labels, section labels and fret numbers at GLYPH_W
@@ -80,9 +81,11 @@ function paint(
 /**
  * The scrolling tab: a canvas repainted from the engine's frames. All the
  * logic is in layout(); this only scales for the display and paints. With no
- * 2D context (jsdom, or a browser without canvas) it paints nothing.
+ * 2D context (jsdom, or a browser without canvas) it paints nothing. A new
+ * mode runs the effect again, and subscribing asks the engine for a frame, so
+ * a paused tab repaints.
  */
-export function TabStrip({ song, engine }: { song: Song; engine: PlaybackEngine }) {
+export function TabStrip({ song, engine, mode }: { song: Song; engine: PlaybackEngine; mode: TabMode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const height = rowsOf(song).height;
 
@@ -109,7 +112,7 @@ export function TabStrip({ song, engine }: { song: Song; engine: PlaybackEngine 
     const scheme = window.matchMedia?.("(prefers-color-scheme: dark)");
     scheme?.addEventListener("change", resize);
     const stop = engine.onFrame((t) => {
-      paint(context, layout(song, t, { width, height }, engine.getState().loop), palette, width, height);
+      paint(context, layout(song, t, { width, height }, engine.getState().loop, mode), palette, width, height);
     });
 
     return () => {
@@ -117,7 +120,7 @@ export function TabStrip({ song, engine }: { song: Song; engine: PlaybackEngine 
       observer?.disconnect();
       scheme?.removeEventListener("change", resize);
     };
-  }, [song, engine, height]);
+  }, [song, engine, height, mode]);
 
   // The bitmap's width is set from the CSS width, so the CSS width must not
   // depend on the bitmap's: with the canvas's intrinsic sizing, each resize

@@ -10,6 +10,7 @@ import { Header } from "./Header";
 import { useTransportKeys } from "./keys";
 import { Sections } from "./Sections";
 import { Transport } from "./Transport";
+import { useStoredTabMode } from "./StrumSwitch";
 import { useStoredView } from "./ViewSwitch";
 import { Warnings } from "./Warnings";
 
@@ -38,12 +39,13 @@ export interface PlayerProps {
  * guitar sits above the chord lane and the tab strip, with the sections
  * beside them; each is one more onFrame listener. The transport is docked
  * below them all. The page
- * chooses the view here, beside the engine, so a switch never rebuilds the
+ * chooses the view and the tab style here, beside the engine, so a switch never rebuilds the
  * engine: "Tab only" unmounts the guitar, and the audio plays on. The lane
  * stays, since it is not three.js. */
 export function Player({ song, jobId, createMedia }: PlayerProps) {
   const [engine, setEngine] = useState<PlaybackEngine | null>(null);
   const [view, setView] = useStoredView();
+  const [mode, setMode] = useStoredTabMode();
 
   useEffect(() => {
     const created = new PlaybackEngine({ media: createMedia(), jobId, duration: song.duration });
@@ -55,7 +57,7 @@ export function Player({ song, jobId, createMedia }: PlayerProps) {
 
   return (
     <section className="player">
-      <Header song={song} engine={engine} view={view} onView={setView} />
+      <Header song={song} engine={engine} view={view} onView={setView} mode={mode} onMode={setMode} />
       {engine !== null && (
         <>
           <div className="player-body">
@@ -69,7 +71,7 @@ export function Player({ song, jobId, createMedia }: PlayerProps) {
                 </GuitarBoundary>
               )}
               <ChordLane song={song} engine={engine} />
-              <TabStrip song={song} engine={engine} />
+              <TabStrip song={song} engine={engine} mode={mode} />
             </div>
             <Sections song={song} engine={engine} />
           </div>
