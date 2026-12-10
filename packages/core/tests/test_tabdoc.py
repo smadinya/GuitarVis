@@ -154,3 +154,16 @@ def test_a_document_without_strummed_still_reads() -> None:
     raw = load_fixture()
     del raw["strummed"]
     assert TabDocument.model_validate(raw).strummed == []
+
+
+def test_a_fret_is_not_negative_but_may_be_null() -> None:
+    raw = load_fixture()
+    shape = {"t": 0.0, "dur": 1.0, "strums": []}
+    raw["strummed"] = [
+        {"t": 0.0, "dur": 1.0, "shapes": [{**shape, "frets": [0, None]}]}
+    ]
+    assert TabDocument.model_validate(raw).strummed[0].shapes[0].frets == [0, None]
+
+    raw["strummed"][0]["shapes"][0]["frets"] = [-1, None]
+    with pytest.raises(ValidationError):
+        TabDocument.model_validate(raw)

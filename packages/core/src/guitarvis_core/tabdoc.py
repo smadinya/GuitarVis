@@ -15,6 +15,7 @@ no structure they do not need.
 """
 
 from enum import StrEnum
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -117,17 +118,10 @@ class Strum(Strict):
 class Shape(Strict):
     t: float = Field(ge=0)
     dur: float = Field(ge=0)
-    frets: list[int | None] = Field(
+    frets: list[Annotated[int, Field(ge=0)] | None] = Field(
         description="One per string, lowest first. null is not played."
     )
     strums: list[Strum]
-
-    @field_validator("frets")
-    @classmethod
-    def _frets_not_negative(cls, value: list[int | None]) -> list[int | None]:
-        if any(fret is not None and fret < 0 for fret in value):
-            raise ValueError("a fret is 0 or more")
-        return value
 
 
 class StrummedPassage(Strict):
