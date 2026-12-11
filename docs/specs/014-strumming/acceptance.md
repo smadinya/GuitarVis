@@ -31,7 +31,7 @@ For the last check, keep a song that finished before this change.
 
 - [ ] The shapes follow the chord changes.
 - [ ] Each change between strummed and picked is marked within about a bar.
-- [ ] No picked line is drawn as slashes.
+- [ ] No picked line is drawn as strums.
 - [ ] "All notes" shows every note, and the choice survives a reload.
 - [ ] On the guitar, a held chord stays on its strings.
 - [ ] The header and the label row read well in light and dark, and at 400 px wide.

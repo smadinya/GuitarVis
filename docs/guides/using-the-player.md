@@ -58,7 +58,7 @@ From the top down:
 - **The chord lane.** The current chord is outlined.
 - **The tab strip.** Six lines, high e at the top. The numbers are frets,
   the bar after each one is how long it rings, and the orange line is now.
-  In a strummed passage, a slash means play the last shape again, and a row
+  In a strummed passage, each strum shows its chord's shape, and a row
   above the chords says what is *strummed* and what is *picked*.
 - **Sections and chords**, at the right. The pipeline doesn't label
   sections yet, so for now this lists the song's chords.

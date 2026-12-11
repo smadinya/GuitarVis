@@ -1,24 +1,15 @@
 /**
  * Strummed passages, read into what the tab strip draws.
  *
- * A strum is one vertical mark, not a column of notes. The notes it stands
- * for stay in the document and are left out of the picked-note drawing, so
+ * A strum is drawn as its chord's shape, not as the notes heard in it. Those
+ * notes stay in the document and are left out of the picked-note drawing, so
  * `noteIds` says which ones. No stroke direction exists here: the audio
  * cannot tell us one.
  */
 import { isHidden, type Passage } from "./confidence";
-import { firstIndex } from "./playback/cursor";
 import type { Note, StrummedPassage } from "./types/tabDocument";
 
 export type TabMode = "strums" | "notes";
-
-/** How long a shape's fret numbers stay unrepeated. */
-export const RESTATE_SEC = 2;
-
-/** Ordinary notes on this many strings between two strums read as a chord,
- * such as a strum that could not take the shape. A slash after it would seem
- * to repeat that chord, so the shape's numbers show again. */
-const CHORD_STRINGS = 3;
 
 /** An onset this close to a passage's end counts as after it: the end is
  * t + dur, and rounding can put it just past the onset it was cut at. */
@@ -28,9 +19,8 @@ export interface DrawnStrum {
   t: number;
   /** When it stops sounding: its longest note's end, or the next drawn strum. */
   end: number;
+  /** Its shape's, whichever of them were heard. */
   places: readonly { string: number; fret: number }[];
-  /** Fret numbers, rather than slashes. */
-  numbers: boolean;
   /** The highest confidence among its notes that sit on the shape. */
   confidence: number;
 }
@@ -58,49 +48,23 @@ export function readStrums(
   if (passages.length === 0) return { drawn: [], noteIds: new Set(), playing: [] };
 
   const byId = new Map(notes.map((note) => [note.id, note]));
-  const shapes = passages
-    .flatMap((passage) => passage.shapes)
-    .map(({ t, frets, strums }) => ({
-      t,
-      frets,
-      strums: strums.map((strum) => {
-        const own = strum.note_ids.flatMap((id) => byId.get(id) ?? []);
-        return { t: strum.t, own, onShape: own.filter((note) => frets[note.string] === note.fret) };
-      }),
-    }));
-
-  // All of them, before any numbers are decided: what is left is drawn as
-  // ordinary notes, and those can come between two strums.
   const noteIds = new Set<string>();
-  for (const { own, onShape } of shapes.flatMap((shape) => shape.strums)) {
-    if (onShape.length > 0) for (const note of own) noteIds.add(note.id);
-  }
-  const ordinary = notes.filter((note) => !noteIds.has(note.id));
-
   const found: (DrawnStrum & { longest: number })[] = [];
-  for (const shape of shapes) {
+  for (const { frets, strums } of passages.flatMap((passage) => passage.shapes)) {
     const places: { string: number; fret: number }[] = [];
-    shape.frets.forEach((fret, string) => {
+    frets.forEach((fret, string) => {
       if (fret !== null && string < strings) places.push({ string, fret });
     });
-    let lastNumbered = Number.NEGATIVE_INFINITY;
-    let previousDrawn = false;
-    let next = firstIndex(ordinary, (note) => note.t >= shape.t);
-    for (const { t, own, onShape } of shape.strums) {
-      const between = new Set<number>(); // strings of the ordinary notes since the last strum
-      for (; next < ordinary.length && ordinary[next].t < t; next++) between.add(ordinary[next].string);
-      if (onShape.length === 0 || own.every((note) => isHidden(hidden, note.t))) {
-        previousDrawn = false;
-        continue;
-      }
-      const numbers = !previousDrawn || between.size >= CHORD_STRINGS || t - lastNumbered >= RESTATE_SEC;
-      if (numbers) lastNumbered = t;
-      previousDrawn = true;
+    for (const strum of strums) {
+      const own = strum.note_ids.flatMap((id) => byId.get(id) ?? []);
+      const onShape = own.filter((note) => frets[note.string] === note.fret);
+      if (onShape.length === 0) continue; // unreadable: its notes stay ordinary notes
+      for (const note of own) noteIds.add(note.id);
+      if (own.every((note) => isHidden(hidden, note.t))) continue;
       found.push({
-        t,
-        end: t,
+        t: strum.t,
+        end: strum.t,
         places,
-        numbers,
         confidence: Math.max(...onShape.map((note) => note.confidence)),
         longest: Math.max(...own.map((note) => note.t + note.dur)),
       });

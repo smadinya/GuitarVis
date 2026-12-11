@@ -132,7 +132,7 @@ export function inWindow<T>(
 }
 
 /** The first index whose note passes `test`, which must be monotonic. */
-export function firstIndex<T>(items: readonly T[], test: (item: T) => boolean): number {
+function firstIndex<T>(items: readonly T[], test: (item: T) => boolean): number {
   let lo = 0;
   let hi = items.length;
   while (lo < hi) {

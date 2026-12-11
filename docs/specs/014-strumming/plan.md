@@ -16,6 +16,10 @@ pytest; TypeScript, React, canvas, vitest.
 
 **Spec:** [spec.md](spec.md)
 
+> **Changed after the plan was carried out:** every strum now shows its shape's
+> fret numbers. The slashes, and the 2 s rule for repeating the numbers, in Tasks
+> 5 and 6 are gone. The spec's *In the tab* is current.
+
 ## Global Constraints
 
 - `pitch_of(string, fret, tuning) == note.midi` for every note, always.

@@ -26,7 +26,6 @@ const GUTTER = 22; // the string labels' column, drawn over the scrolling notes
 export const GLYPH_W = 7;
 const LABEL_INSET = 2; // between a chord or section label and the edge it follows
 const PAST_ALPHA = 0.45;
-const SLASH_HALF = 5; // half the height, and of the width, of a strum's slash
 
 /** Colours by role. TabStrip maps each to a --tab-* custom property. */
 export type Paint =
@@ -181,14 +180,7 @@ export function layout(
       for (const place of strum.places) {
         const y = rows.stringY[place.string];
         if (y === undefined) continue;
-        if (strum.numbers) {
-          pushFret(ops, x(strum.t), y, String(place.fret), sounding, alpha);
-        } else {
-          const cx = x(strum.t);
-          ops.push(
-            line(cx - SLASH_HALF, y + SLASH_HALF, cx + SLASH_HALF, y - SLASH_HALF, sounding ? "accent" : "text", 2, alpha),
-          );
-        }
+        pushFret(ops, x(strum.t), y, String(place.fret), sounding, alpha);
       }
     }
   }

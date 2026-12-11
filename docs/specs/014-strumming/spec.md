@@ -26,7 +26,7 @@ so the decision is made per passage, never per song.
 - Mark each strummed passage in the tab document, in seconds.
 - Within a passage, play a held chord the same way on every strum, and a
   chord that comes back the same way as before when the same notes are heard.
-- Draw a strummed passage as a shape, then slashes. Label strummed and picked
+- Draw a strummed passage as its chord's shape on every strum. Label strummed and picked
   passages so a reader sees where the playing changes.
 - Keep every note in the document, and one click away in the tab.
 
@@ -42,7 +42,7 @@ so the decision is made per passage, never per song.
 
 ### What would make it a failure
 
-Hiding a picked line behind slashes. A strum drawn as notes is cluttered but
+Hiding a picked line behind strums. A strum drawn as notes is cluttered but
 correct; a melody drawn as a strum loses what the player came for. When the
 evidence is thin, the passage is picked.
 
@@ -212,25 +212,23 @@ could honestly mean; each note still carries its own.
 ```
      strummed                          picked
      G               D
-e |--3---/---/-/--|--2---/---/-/--|-----------0-----|
-B |--0---/---/-/--|--3---/---/-/--|-----1-------3---|
-G |--0---/---/-/--|--2---/---/-/--|---0-------------|
-D |--0---/---/-/--|--0---/---/-/--|-2---------------|
-A |--2---/---/-/--|---------------|-----------------|
-E |--3---/---/-/--|---------------|-----------------|
+e |--3---3---3-3--|--2---2---2-2--|-----------0-----|
+B |--0---0---0-0--|--3---3---3-3--|-----1-------3---|
+G |--0---0---0-0--|--2---2---2-2--|---0-------------|
+D |--0---0---0-0--|--0---0---0-0--|-2---------------|
+A |--2---2---2-2--|---------------|-----------------|
+E |--3---3---3-3--|---------------|-----------------|
 ```
 
-- **Shape.** A chord's first strum shows its fret numbers, on every string of
-  the shape. Later strums show a slash on those strings. The strip scrolls, so
-  the numbers show again at the first strum 2 s or more after they last did.
-  They also show again at the first strum after one that could not take the
-  shape, since that one is drawn as ordinary notes.
+- **Shape.** Every strum shows its chord's fret numbers, on every string of the
+  shape, whichever of them were heard in that strum. Strums have no sustain
+  bars. An earlier version drew the numbers once and then slashes. The project
+  owner tried it on a real song and asked for the numbers on every strum.
 - **Notes outside the shape** are not drawn when they are part of a strum.
 - **Notes between strums**, such as a bass note, are drawn as ordinary notes.
 - **Confidence.** A strum is as strong as its most confident note on the
   shape. The hidden-passage rule is unchanged and judges each note: a strum is
-  hidden only when all its notes are. The next strum after a hidden one shows
-  its numbers.
+  hidden only when all its notes are.
 - **Labels.** A row above the chords reads "strummed" over strummed passages
   and "picked" over the stretches between them that have notes. A picked label
   ends when its notes do, so it does not cover a silence before the next
@@ -285,7 +283,7 @@ If one is missed, the work stops there and the numbers go to the project owner.
 
 A person then checks one real song that has both strummed and picked parts,
 by ear: the shapes follow the chord changes, each change of playing is marked
-within about a bar, and no picked line is drawn as slashes.
+within about a bar, and no picked line is drawn as strums.
 
 ## Risks
 
@@ -302,5 +300,4 @@ within about a bar, and no picked line is drawn as slashes.
 
 ## Left to the builder
 
-Names inside modules, the slash's exact size and weight, and how the strip's
-drawing code is divided.
+Names inside modules, and how the strip's drawing code is divided.
