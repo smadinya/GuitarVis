@@ -895,7 +895,7 @@ Expected: PASS
   - [ ] The header and the label row read well in light and dark, and at 400 px wide.
   - [ ] A song finished before this change looks as it did.
 
-- [ ] **Step 3: Run the full check with services up**
+- [x] **Step 3: Run the full check with services up**
 
 Run: `make services && make migrate && make check`
 Expected: PASS, with no service tests skipped

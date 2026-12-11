@@ -295,6 +295,10 @@ within about a bar, and no picked line is drawn as strums.
   shows the old shape for too long. "All notes" still shows what was heard.
 - **Missed notes break runs.** About one true strum in five had fewer than
   three transcribed notes. The run rule tolerates one such group at a time.
+  On full-band songs it is worse: most of Wonderwall's strumming is missed
+  (#61).
+- **A slow strum can count as two.** One that takes over 50 ms to cross the
+  strings splits into two half chords (#60).
 - **A shape can be consistently wrong.** It can only be one the mapper found.
   That is the main reason to try approach 1.
 
