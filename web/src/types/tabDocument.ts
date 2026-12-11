@@ -12,6 +12,10 @@ export interface TabDocument {
   schema_version?: number;
   sections?: Section[];
   source: Source;
+  /**
+   * Passages to read as strums. Everything else is picked.
+   */
+  strummed?: StrummedPassage[];
   timing: Timing;
   /**
    * Quality degradation the client must surface. A tab the user cannot tell is degraded is worse than one labelled as such.
@@ -61,6 +65,27 @@ export interface Source {
   audio_url: string;
   duration_sec: number;
   title: string;
+}
+export interface StrummedPassage {
+  dur: number;
+  shapes: Shape[];
+  t: number;
+}
+export interface Shape {
+  dur: number;
+  /**
+   * One per string, lowest first. null is not played.
+   */
+  frets: (number | null)[];
+  strums: Strum[];
+  t: number;
+}
+export interface Strum {
+  /**
+   * @minItems 1
+   */
+  note_ids: [string, ...string[]];
+  t: number;
 }
 export interface Timing {
   beats?: Beat[];

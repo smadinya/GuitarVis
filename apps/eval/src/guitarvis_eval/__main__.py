@@ -175,6 +175,7 @@ def _print_table(summary: dict[str, object]) -> None:
             overlaps = totals.get(key)
             if isinstance(overlaps, dict):
                 print(f"  {label:<26} {_per_thousand(overlaps['per_1000'])}")
+        _print_strumming(totals.get("strumming"))
         _print_bands(
             totals.get("precision_by_confidence"), ("confidence", "notes", "matched")
         )
@@ -182,6 +183,24 @@ def _print_table(summary: dict[str, object]) -> None:
             totals.get("chord_precision_by_confidence"),
             ("chord conf", "frames", "correct"),
         )
+
+
+def _print_strumming(strumming: object) -> None:
+    if not isinstance(strumming, dict):
+        return
+    switches, pitch = strumming["switches"], strumming["drawn_pitch"]
+    rows = (
+        ("held string accuracy", _percent(strumming["held_string"]["rate"])),
+        (
+            "voicing switches",
+            f"{switches['before']} → {switches['after']} of {switches['repeated']}",
+        ),
+        ("drawn-pitch F1", f"{_f1(pitch['own_f1'])} → {_f1(pitch['drawn_f1'])}"),
+        ("chord changes caught", _percent(strumming["chord_changes"]["rate"])),
+        ("time marked strummed", _percent(strumming["strummed"]["share"])),
+    )
+    for label, value in rows:
+        print(f"  {label:<26} {value}")
 
 
 def _print_bands(bands: object, header: tuple[str, str, str]) -> None:
@@ -215,6 +234,10 @@ def _print_thresholds(notes: ConfidenceBands, chords: ConfidenceBands) -> None:
         shown = "not supported" if value is None else f"{value:.1f}"
         label = f"{name} (precision ≥ {precision:.1f})"
         print(f"  {label:<30} {shown}")
+
+
+def _f1(value: object) -> str:
+    return f"{value:.3f}" if isinstance(value, float) else "—"
 
 
 def _per_thousand(value: object) -> str:

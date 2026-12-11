@@ -11,6 +11,7 @@ import { EMPTY_MESSAGE, UNCLEAR_LABEL, stringLabels } from "../labels";
 import { inWindow } from "../playback/cursor";
 import type { LoopPoints } from "../playback/engine";
 import type { Song } from "../song";
+import type { TabMode } from "../strums";
 
 /** Song seconds to pixels. At 0.5× the strip scrolls half as fast. */
 export const PX_PER_SEC = 150;
@@ -73,6 +74,8 @@ export interface Viewport {
 export interface Rows {
   /** null when there are no sections: the row collapses. */
   sectionY: number | null;
+  /** The strummed / picked labels. null when nothing is strummed. */
+  playingY: number | null;
   /** null when there are no chords. */
   chordY: number | null;
   /** By string, 0 the lowest. The highest string is drawn on top. */
@@ -87,8 +90,13 @@ export function rowsOf(song: Song): Rows {
   let y = PAD;
   let sectionY: number | null = null;
   let chordY: number | null = null;
+  let playingY: number | null = null;
   if (song.sections.length > 0) {
     sectionY = y + ROW / 2;
+    y += ROW;
+  }
+  if (song.strums.playing.length > 0) {
+    playingY = y + ROW / 2;
     y += ROW;
   }
   if (song.chords.length > 0) {
@@ -99,10 +107,16 @@ export function rowsOf(song: Song): Rows {
   const top = y + STRING_GAP / 2;
   const stringY = Array.from({ length: count }, (_, s) => top + (count - 1 - s) * STRING_GAP);
   const bottom = top + (count - 1) * STRING_GAP;
-  return { sectionY, chordY, stringY, top, bottom, height: bottom + STRING_GAP / 2 + PAD };
+  return { sectionY, playingY, chordY, stringY, top, bottom, height: bottom + STRING_GAP / 2 + PAD };
 }
 
-export function layout(song: Song, now: number, viewport: Viewport, loop: LoopPoints): DrawOp[] {
+export function layout(
+  song: Song,
+  now: number,
+  viewport: Viewport,
+  loop: LoopPoints,
+  mode: TabMode = "strums",
+): DrawOp[] {
   const rows = rowsOf(song);
   const { width, height } = viewport;
   const playheadX = width * PLAYHEAD_AT;
@@ -147,19 +161,37 @@ export function layout(song: Song, now: number, viewport: Viewport, loop: LoopPo
   // earliest onset in play.
   const since = Math.min(from, notes[0]?.t ?? from);
   const hiddenNotes = since < from ? inWindow(song.hidden, since, to, (p) => p.from, (p) => p.to) : hidden;
+  const strummedIds = mode === "strums" ? song.strums.noteIds : null;
   for (const note of notes) {
     const y = rows.stringY[note.string];
-    if (y === undefined || isHidden(hiddenNotes, note.t)) continue;
+    if (y === undefined || isHidden(hiddenNotes, note.t) || strummedIds?.has(note.id)) continue;
     const end = note.t + note.dur;
     const sounding = note.t <= now && now <= end;
     const alpha = (end < now ? PAST_ALPHA : 1) * emphasis(note.confidence);
-    const fret = String(note.fret);
-    const knockout = fret.length * GLYPH_W + 4; // so the string does not strike through it
     ops.push(line(x(note.t), y, x(end), y, sounding ? "accent" : "muted", 3, 0.3 * alpha));
-    ops.push(rect(x(note.t) - knockout / 2, y - 7, knockout, 14, "background"));
-    ops.push(
-      text(x(note.t), y, fret, sounding ? "accent" : "text", sounding ? "fretBold" : "fret", "center", alpha),
-    );
+    pushFret(ops, x(note.t), y, String(note.fret), sounding, alpha);
+  }
+
+  if (mode === "strums") {
+    // Starts and ends both rise along `drawn`, so a window search is enough.
+    for (const strum of inWindow(song.strums.drawn, from, to, (s) => s.t, (s) => s.end)) {
+      const sounding = strum.t <= now && now <= strum.end;
+      const alpha = (strum.end < now ? PAST_ALPHA : 1) * emphasis(strum.confidence);
+      for (const place of strum.places) {
+        const y = rows.stringY[place.string];
+        if (y === undefined) continue;
+        pushFret(ops, x(strum.t), y, String(place.fret), sounding, alpha);
+      }
+    }
+  }
+
+  if (rows.playingY !== null) {
+    for (const span of inWindow(song.strums.playing, from, to, (s) => s.t, (s) => s.t + s.dur)) {
+      const start = x(span.t);
+      const end = x(span.t + span.dur);
+      if (end - start < span.label.length * GLYPH_W) continue;
+      ops.push(text(labelX(start, end, span.label), rows.playingY, span.label, "muted", "label"));
+    }
   }
 
   if (rows.chordY !== null) {
@@ -205,6 +237,13 @@ export function layout(song: Song, now: number, viewport: Viewport, loop: LoopPo
 
   ops.push(line(playheadX, 0, playheadX, height, "playhead", 2));
   return ops;
+}
+
+/** A fret number, with the box that keeps the string from striking through it. */
+function pushFret(ops: DrawOp[], cx: number, y: number, fret: string, sounding: boolean, alpha: number): void {
+  const knockout = fret.length * GLYPH_W + 4;
+  ops.push(rect(cx - knockout / 2, y - 7, knockout, 14, "background"));
+  ops.push(text(cx, y, fret, sounding ? "accent" : "text", sounding ? "fretBold" : "fret", "center", alpha));
 }
 
 function overlaps(start: number, end: number, passage: Passage): boolean {

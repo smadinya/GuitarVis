@@ -15,6 +15,7 @@ no structure they do not need.
 """
 
 from enum import StrEnum
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -109,6 +110,26 @@ class Section(Strict):
     label: str
 
 
+class Strum(Strict):
+    t: float = Field(ge=0)
+    note_ids: list[str] = Field(min_length=1)
+
+
+class Shape(Strict):
+    t: float = Field(ge=0)
+    dur: float = Field(ge=0)
+    frets: list[Annotated[int, Field(ge=0)] | None] = Field(
+        description="One per string, lowest first. null is not played."
+    )
+    strums: list[Strum]
+
+
+class StrummedPassage(Strict):
+    t: float = Field(ge=0)
+    dur: float = Field(ge=0)
+    shapes: list[Shape]
+
+
 class TabDocument(Strict):
     schema_version: int = SCHEMA_VERSION
     source: Source
@@ -117,6 +138,10 @@ class TabDocument(Strict):
     notes: list[Note] = Field(default_factory=list)
     chords: list[Chord] = Field(default_factory=list)
     sections: list[Section] = Field(default_factory=list)
+    strummed: list[StrummedPassage] = Field(
+        default_factory=list,
+        description="Passages to read as strums. Everything else is picked.",
+    )
     warnings: list[str] = Field(
         default_factory=list,
         description=(

@@ -105,3 +105,7 @@ All six are built. Phases 1–2 held the technical risk.
 - Spec 012 added migration `r0002` (`source_url`, and a nullable `upload_key`).
   On a dev database made before it, run `make migrate` before `make api`, or
   the api's queries fail against the old table.
+- Strummed passages come from `apps/worker/src/guitarvis_worker/strumming.py`,
+  which runs after stage 4 and is not a stage. Its values are from spec 014 and
+  are not tuned by eye. A finished job keeps its old document, with no strummed
+  passages, until its row is deleted from `jobs` and the song is uploaded again.

@@ -4,6 +4,7 @@ import { CHORD_FULL, FADED } from "../confidence";
 import { EMPTY_MESSAGE, UNCLEAR_LABEL } from "../labels";
 import { NoteCursor } from "../playback/cursor";
 import { buildSong, type Song } from "../song";
+import { FRETS, strummed } from "../test/strummed";
 import firstSongJson from "../test/fixtures/first-song.tabdoc.json";
 import type { Beat, Chord, Note, Section, TabDocument } from "../types/tabDocument";
 import { GLYPH_W, PLAYHEAD_AT, PX_PER_SEC, layout, rowsOf, type DrawOp } from "./layout";
@@ -371,5 +372,72 @@ describe("work per frame", () => {
     expect(lines(ops, "bar").length).toBeGreaterThan(0);
     expect(texts(ops).map((op) => op.text)).toContain("Am");
     expect(texts(ops).map((op) => op.text)).toContain("verse");
+  });
+});
+
+describe("strummed passages", () => {
+  const a = strummed([1, 1.5, 2, 2.5]);
+  const bass = note(2.75, { string: 0, fret: 7 });
+  const song = buildSong(doc({ notes: [...a.notes, bass], strummed: a.passages }));
+  // The numbers of the strums alone: the bass note is fret 7.
+  const strumFrets = (ops: DrawOp[]) => frets(ops).filter((op) => op.text !== "7");
+
+  it("draws the shape's fret numbers on every strum", () => {
+    const ops = layout(song, 0, VIEW, NO_LOOP);
+    for (const t of [1, 1.5, 2, 2.5]) {
+      const at = strumFrets(ops).filter((op) => Math.abs(op.x - (PLAYHEAD_X + t * PX_PER_SEC)) < 0.01);
+      expect(at.map((op) => op.text)).toEqual(FRETS.map(String));
+    }
+    expect(frets(ops)).toHaveLength(4 * 6 + 1);
+  });
+
+  it("draws the shape, not the notes heard, on a strum that differs from it", () => {
+    const notes = a.notes.filter((n) => n.id !== "s2-0"); // the low string was missed
+    notes.push(note(2.01, { id: "stray", string: 0, fret: 9 }));
+    const [passage] = structuredClone(a.passages);
+    passage.shapes[0].strums[2].note_ids = ["s2-1", "s2-2", "s2-3", "s2-4", "s2-5", "stray"];
+    const odd = buildSong(doc({ notes, strummed: [passage] }));
+    const words = (mode: "strums" | "notes") => frets(layout(odd, 0, VIEW, NO_LOOP, mode)).map((op) => op.text);
+    expect(words("strums")).toEqual([1, 2, 3, 4].flatMap(() => FRETS.map(String)));
+    expect(words("notes")).toContain("9");
+  });
+
+  it("gives a strum no sustain bars, and a note its own in notes mode", () => {
+    const bars = (mode: "strums" | "notes") =>
+      layout(song, 0, VIEW, NO_LOOP, mode).filter((op) => op.kind === "line" && op.width === 3);
+    expect(bars("strums")).toHaveLength(1); // the bass note's
+    expect(bars("notes")).toHaveLength(4 * 6 + 1);
+  });
+
+  it("accents the strum that sounds, and dims the ones before it", () => {
+    const ops = strumFrets(layout(song, 2.1, VIEW, NO_LOOP));
+    expect(ops.filter((op) => op.paint === "accent")).toHaveLength(6);
+    expect(ops[0].alpha).toBeLessThan(1);
+  });
+
+  it("labels the stretches in both modes", () => {
+    for (const mode of ["strums", "notes"] as const) {
+      const words = texts(layout(song, 0, VIEW, NO_LOOP, mode)).map((op) => op.text);
+      expect(words).toContain("strummed");
+    }
+  });
+
+  it("leaves a span narrower than its label unlabelled", () => {
+    const short = buildSong(doc({ notes: [note(0.9, { dur: 0.1 }), ...a.notes], strummed: a.passages }));
+    expect(short.strums.playing.find((s) => s.label === "picked")?.dur).toBeCloseTo(0.1);
+    const words = texts(layout(short, 0.5, VIEW, NO_LOOP)).map((op) => op.text);
+    expect(words).toContain("strummed");
+    expect(words).not.toContain("picked");
+  });
+
+  it("keeps the label of a long span at the gutter once its start has scrolled off", () => {
+    const [label] = texts(layout(song, 2.5, VIEW, NO_LOOP)).filter((op) => op.text === "strummed");
+    expect(label.x).toBe(22 + 2); // the gutter, and the label inset
+  });
+
+  it("has no label row when nothing is strummed", () => {
+    const plain = buildSong(doc({ notes: [note(1)] }));
+    expect(rowsOf(plain).playingY).toBeNull();
+    expect(rowsOf(song).height).toBeGreaterThan(rowsOf(plain).height);
   });
 });

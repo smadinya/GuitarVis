@@ -45,6 +45,8 @@ describe("buildSong", () => {
     expect(song.beats).toEqual([]);
     expect(song.warnings).toEqual([]);
     expect(song.hidden).toEqual([]);
+    expect(song.strums.drawn).toEqual([]);
+    expect(song.strums.playing).toEqual([]);
     expect(song.tuning).toEqual(["E2", "A2", "D3", "G3", "B3", "E4"]);
   });
 

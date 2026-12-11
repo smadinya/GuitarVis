@@ -27,6 +27,7 @@ from guitarvis_worker.pipeline import PipelineResult, StageProgress, run_pipelin
 from guitarvis_worker.stages.fretboard import ViterbiFretboardMapper
 from guitarvis_worker.timeouts import JobTimedOut
 from stem_fixture import write_stem
+from strum_fixture import AM, DRIFTED, G, strum, strums
 
 
 class StubSeparator:
@@ -499,3 +500,69 @@ def test_a_job_timeout_is_never_degraded_into_a_warning(
     # a job that ran out of time would become a permanent partial success.
     with pytest.raises(JobTimedOut):
         run(tmp_path, **{stage: TimingOut()})
+
+
+def test_strums_reach_the_document(tmp_path: Path) -> None:
+    doc = run(tmp_path, mapper=StubMapper(strums(0, G, G, G, G)))
+
+    [passage] = doc.strummed
+    [shape] = passage.shapes
+    assert shape.frets == [3, 2, 0, 0, 0, 3]
+    assert [s.note_ids for s in shape.strums][1] == [f"n_{i:04d}" for i in range(6, 12)]
+    assert {i for s in shape.strums for i in s.note_ids} == {n.id for n in doc.notes}
+
+
+def test_the_document_carries_the_held_fingering(tmp_path: Path) -> None:
+    notes = [*strums(0, AM, AM), *DRIFTED, *strum(1.5, AM)]
+    doc = run(tmp_path, mapper=StubMapper(notes))
+    assert [(n.string, n.fret) for n in doc.notes[10:14]] == [
+        (2, 2),
+        (3, 2),
+        (4, 1),
+        (5, 0),
+    ]
+
+
+def test_a_crash_while_finding_strums_costs_only_the_strums(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> None:
+        raise RuntimeError("no strums today")
+
+    monkeypatch.setattr("guitarvis_worker.pipeline.hold_shapes", broken)
+    before = strums(0, G, G, G, G)
+    doc = run(
+        tmp_path,
+        transcriber=StubTranscriber([NoteEvent(0.0, 0.4, 43, 0.9)]),
+        mapper=StubMapper(before),
+    )
+
+    assert doc.strummed == []
+    assert [(n.string, n.fret) for n in doc.notes] == [
+        (n.string, n.fret) for n in before
+    ]
+    assert doc.warnings == []
+    assert "strum" in caplog.text
+
+
+def test_a_crash_while_converting_strums_leaves_the_mapper_s_fingering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> None:
+        raise ValueError("not a passage")
+
+    # By now the shapes are held, and the drifted strum has moved.
+    monkeypatch.setattr("guitarvis_worker.pipeline._passage", broken)
+    before = [*strums(0, AM, AM), *DRIFTED, *strum(1.5, AM)]
+    doc = run(
+        tmp_path,
+        transcriber=StubTranscriber([NoteEvent(0.0, 0.4, 45, 0.9)]),
+        mapper=StubMapper(before),
+    )
+
+    assert doc.strummed == []
+    assert [(n.string, n.fret) for n in doc.notes] == [
+        (n.string, n.fret) for n in before
+    ]
+    assert doc.warnings == []
+    assert "strum" in caplog.text
