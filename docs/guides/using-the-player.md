@@ -46,8 +46,9 @@ If the whole job crashes, it is retried twice, and the page says
 From the top down:
 
 - **The header** shows the title, then the length, tuning and tempo. The
-  **3D · Fretboard · Tab only** switch changes the view. The browser
-  remembers your choice.
+  **3D · Fretboard · Tab only** switch changes the view. A song with a
+  strummed passage also has a **Strums · All notes** switch, for how the tab
+  draws it. The browser remembers your choices.
 - **Warnings**, when there are any. The example here: notes in chords no
   hand could play were dropped rather than shown on a wrong fret.
 - **The guitar.** Notes light up on the string and fret to play them. A
@@ -57,6 +58,8 @@ From the top down:
 - **The chord lane.** The current chord is outlined.
 - **The tab strip.** Six lines, high e at the top. The numbers are frets,
   the bar after each one is how long it rings, and the orange line is now.
+  In a strummed passage, each strum shows its chord's shape, and a row
+  above the chords says what is *strummed* and what is *picked*.
 - **Sections and chords**, at the right. The pipeline doesn't label
   sections yet, so for now this lists the song's chords.
 
@@ -97,6 +100,9 @@ Notes the transcriber is unsure of are drawn **faded**. When three or more
 unsure notes come together, the passage is **hidden** behind a shaded box,
 and the chord stands in for it. A guess is never shown as if it were
 certain.
+
+In a strummed passage, **Strums** leaves out a strum's notes outside the
+shape. **All notes** shows every note, with the same fading and hiding.
 
 ![The tab strip where the transcriber is least sure: faded notes, and a hidden passage](../images/low-confidence.png)
 

@@ -71,6 +71,11 @@ not an implementation detail.
 | **string accuracy** | Of correctly-pitched notes, the share on the right string |
 | **chord accuracy** | Frame-wise agreement with the ground-truth chord |
 | **overlaps** | Placed notes that start on a string whose previous note still sounds, per 1000 placed. The truth scores zero, so any overlap is the mapper's |
+| **held string accuracy** | String accuracy after one shape is held per strummed chord. Plain string accuracy still scores the mapper's own notes |
+| **voicing switches** | Pitches repeated by neighbouring onset groups (three or more notes each, one performed chord) that change string, before → after holding |
+| **drawn-pitch F1** | A strum's pitches against the true notes around it: its own notes → the shape drawn for it |
+| **chord changes caught** | Of neighbouring strums in a passage whose performed chords differ, the share where the second starts a new shape |
+| **time marked strummed** | Strummed passages as a share of the excerpts' time |
 
 Ground truth is GuitarSet: audio with string and fret annotations, roughly
 three hours of clean solo guitar. Held-out set only.

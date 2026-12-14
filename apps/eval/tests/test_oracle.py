@@ -97,6 +97,13 @@ def test_empty_excerpt_scores_none_not_zero_division(tmp_path: Path) -> None:
         "baseline_string": {"correct": 0, "total": 0, "rate": None},
         "overlaps": {"count": 0, "notes": 0, "per_1000": None},
         "baseline_overlaps": {"count": 0, "notes": 0, "per_1000": None},
+        "strumming": {
+            "held_string": {"correct": 0, "total": 0, "rate": None},
+            "switches": {"before": 0, "after": 0, "repeated": 0},
+            "drawn_pitch": {"strums": 0, "own_f1": None, "drawn_f1": None},
+            "chord_changes": {"correct": 0, "total": 0, "rate": None},
+            "strummed": {"seconds": 0.0, "total": 10.0, "share": 0.0},
+        },
     }
 
 

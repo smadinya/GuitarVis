@@ -22,6 +22,8 @@ from pathlib import Path
 
 from guitarvis_core.contracts import VOICING_WINDOW_SEC, TabNote
 
+from guitarvis_worker.onsets import onset_groups
+
 FLOOR_DB = -30.0  # this far below the reference reads as 0
 REFERENCE_PERCENTILE = 0.95  # of the song's strum levels, so one spike is not it
 
@@ -43,7 +45,7 @@ def measure_loudness(stem_path: Path, notes: Sequence[TabNote]) -> list[TabNote]
     if not notes:
         return []
 
-    groups = _strums(notes)
+    groups = onset_groups(notes)
     levels = _levels(stem_path, [_window(notes, group) for group in groups])
 
     reference = sorted(levels)[math.ceil(REFERENCE_PERCENTILE * len(levels)) - 1]
@@ -56,30 +58,6 @@ def measure_loudness(stem_path: Path, notes: Sequence[TabNote]) -> list[TabNote]
         for index in group:
             measured[index] = replace(notes[index], loudness=loudness)
     return measured
-
-
-def _strums(notes: Sequence[TabNote]) -> list[list[int]]:
-    """Indices of `notes` grouped into strums, each in onset order.
-
-    A note joins the current group when it is within the window of the
-    group's *first* note, by the mapper's rule for voicings. Anchored there, a
-    fast run cannot chain into one group, and a strum spans at most the window.
-
-    The groups are of the notes the mapper kept, so they can differ from its
-    voicings. If it dropped a voicing's first note, the rest anchor on the
-    next one, and may take in the start of the next voicing. That costs only
-    a shared swing size, in a rare case.
-    """
-    groups: list[list[int]] = []
-    first = 0.0
-    for index in sorted(range(len(notes)), key=lambda i: notes[i].onset):
-        onset = notes[index].onset
-        if groups and onset - first <= VOICING_WINDOW_SEC:
-            groups[-1].append(index)
-        else:
-            groups.append([index])
-            first = onset
-    return groups
 
 
 def _window(notes: Sequence[TabNote], group: Sequence[int]) -> tuple[float, float]:

@@ -320,6 +320,13 @@ body:has(.song-page) .masthead {
   color: var(--fg);
 }
 
+/* The view switch and, for a song with strums, the tab style beside it. */
+.song-header .switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .song-header h1 {
   margin: 0;
   font-size: 26px;
@@ -339,7 +346,7 @@ body:has(.song-page) .masthead {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .song-header .segmented {
+  .song-header .switches {
     grid-column: 1 / -1;
     order: 4;
     justify-self: start;

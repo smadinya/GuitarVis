@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NO_WEBGL } from "../guitar/Guitar";
 import { buildSong } from "../song";
+import * as tabLayout from "../tab/layout";
 import { FakeMedia } from "../test/fakeMedia";
 import firstSongJson from "../test/fixtures/first-song.tabdoc.json";
 import { JOB_ID } from "../test/jobs";
+import { strummed } from "../test/strummed";
 import type { TabDocument } from "../types/tabDocument";
 import { Player } from "./Player";
 
 const FIRST_SONG: TabDocument = firstSongJson;
+const G_STRUMS = strummed([1, 1.5, 2, 2.5]);
 
 function mount(fields: Partial<TabDocument> = {}, media = new FakeMedia()) {
   const createMedia = () => media;
@@ -80,6 +83,26 @@ describe("Player", () => {
 
     press(" ", screen.getByRole("button", { name: "Guitar only" }));
 
+    expect(media.paused).toBe(true);
+  });
+
+  it("offers no strum switch for a song with nothing strummed", () => {
+    mount();
+    expect(screen.queryByRole("group", { name: "Tab style" })).toBeNull();
+  });
+
+  it("repaints the paused tab when the switch is clicked", async () => {
+    const drawn = vi.spyOn(tabLayout, "layout");
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      () =>
+        ({ setTransform() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {} }) as never,
+    );
+    const media = mount({ notes: G_STRUMS.notes, strummed: G_STRUMS.passages });
+    await waitFor(() => expect(drawn.mock.lastCall?.[4]).toBe("strums"));
+
+    fireEvent.click(screen.getByRole("button", { name: "All notes" }));
+
+    await waitFor(() => expect(drawn.mock.lastCall?.[4]).toBe("notes"));
     expect(media.paused).toBe(true);
   });
 

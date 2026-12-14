@@ -48,5 +48,6 @@
   "sections": [
     { "t": 0.0, "dur": 12.5, "label": "intro" }
   ],
+  "strummed": [],
   "warnings": []
 }
