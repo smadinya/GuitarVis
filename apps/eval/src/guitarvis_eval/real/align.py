@@ -22,25 +22,31 @@ share a blind spot with the model it then measures.
 
 `ALIGNMENT_PASS` was fixed from the synthetic cases in
 `apps/eval/tests/test_real_align.py` (librosa 0.11) before any real excerpt
-was scored:
+was scored. Every row below is a test:
 
-    case                        score   offset_s  drift_s
-    correct                      1.00     0.012    -0.009
-    annotation 0.25 s early      1.00     0.255    -0.012
-    wrong notes, same clicks     0.00       -         -
-    tempo scaled by 1.15         0.00       -       -1.40
+    case                                  score   offset_s  drift_s
+    correct                                1.00     0.012    -0.009
+    correct, white noise sd 0.1            1.00     0.023    -0.035
+    annotation 0.25 s early                1.00     0.255    -0.012
+    1% slow, 0.25 s early                  1.00     0.197    -0.118
+    1% fast, 0.2 s late                    1.00    -0.128    +0.095
+    every other note a tritone wrong       0.50       -         -
+    tempo x1.03                            0.04       -      -0.28
+    wrong notes, same clicks               0.00       -         -
+    tempo x1.15                            0.00       -      -1.40
 
-and, as probes outside the tests: tempo x1.03 scores 0.04, x1.05 0.00, x1.08
-0.04; the correct case under white noise (sd 0.1) 1.00; every other note a
-tritone wrong 0.50.
+Untested probes: tempo x1.02 scores 0.54 to 0.71 depending on the shift;
+x1.05 0.00; x1.08 0.04.
 
-The gap runs from 0.04 to 1.00. Synthesis is clean and real audio will score
-lower (detector misses, bends, ringing strings, a mix), but there is no real
-audio to measure that by before the threshold must be fixed, so it sits at
-the middle of the gap: **0.5**. At least half the notes must land, in time
-and in pitch. The half-wrong probe lands exactly on it, and passes: an
-annotation half wrong in pitch but right in rhythm is the gate's weakest
-point, and the reviewer's to catch. Changing the threshold needs a new spec.
+The threshold is **0.65**: inside the gap between the passing cases (1.00)
+and the half-wrong case (0.50), and clear of it, so that an annotation half
+wrong in pitch fails. The gate errs toward rejecting: a spot-check follows
+it, and a false pass puts wrong truth into the set, while a false rejection
+only costs an excerpt. Real audio will score lower than clean synthesis
+(detector misses, bends, ringing strings, a mix), and some good excerpts may
+fall short; that is the accepted price. A tempo map 3% wrong fails: over ten
+seconds it slips 0.3 s, and no single offset keeps the notes within 80 ms.
+Changing the threshold needs a new spec.
 
 What this gate cannot see: a wrong fret with the right pitch (see the spec's
 Risks).
@@ -53,7 +59,7 @@ from typing import Any
 
 from guitarvis_eval.dataset import TruthNote
 
-ALIGNMENT_PASS = 0.5
+ALIGNMENT_PASS = 0.65
 ONSET_TOLERANCE_S = 0.08
 PITCH_PRESENT = 0.5
 MAX_OFFSET_S = 2.0

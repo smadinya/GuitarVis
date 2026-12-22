@@ -37,7 +37,10 @@ def melody(count: int = 24, start: float = 0.5) -> list[TruthNote]:
     return notes
 
 
-def write_audio(path: Path, notes: list[TruthNote], tail: float = 1.0) -> Path:
+def write_audio(
+    path: Path, notes: list[TruthNote], tail: float = 1.0, noise: float = 0.0
+) -> Path:
+    """`noise`: white noise, as a standard deviation on the 0.8 peak."""
     np = pytest.importorskip("numpy")
     length = max(n.onset + n.duration for n in notes) + tail
     y = np.zeros(int(length * SR))
@@ -56,6 +59,9 @@ def write_audio(path: Path, notes: list[TruthNote], tail: float = 1.0) -> Path:
         end = min(i0 + tone.size, y.size)
         y[i0:end] += 0.5 * tone[: end - i0]
     y = y / np.max(np.abs(y)) * 0.8
+    if noise:
+        y = y + np.random.default_rng(1).normal(0.0, noise, y.size)
+        y = y / np.max(np.abs(y)) * 0.8
     with wave.open(str(path), "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
@@ -112,6 +118,78 @@ def test_wrong_tempo_fails(tmp_path, librosa):
     result = align(slow, audio)
     assert not result.passed, result
     assert abs(result.drift_s) > 0.3, result
+
+
+def scaled(notes: list[TruthNote], ratio: float, shift: float) -> list[TruthNote]:
+    """The annotation's tempo off by `ratio`, and moved by `shift` seconds."""
+    return [
+        TruthNote(n.onset * ratio + shift, n.duration * ratio, n.midi, n.string)
+        for n in notes
+    ]
+
+
+# The probes that fixed ALIGNMENT_PASS (see align.py's docstring).
+
+
+def test_half_the_pitches_wrong_fails(tmp_path, librosa):
+    """Right rhythm, every other note a tritone off: scores about 0.50, which
+    must sit below the threshold."""
+    from guitarvis_eval.real.align import ALIGNMENT_PASS, align
+
+    played = melody()
+    audio = write_audio(tmp_path / "a.wav", played)
+    half = [
+        TruthNote(n.onset, n.duration, n.midi + 6 * (i % 2), n.string)
+        for i, n in enumerate(played)
+    ]
+    result = align(half, audio)
+    assert result.score < ALIGNMENT_PASS
+    assert not result.passed, result
+
+
+def test_a_correct_annotation_passes_under_noise(tmp_path, librosa):
+    from guitarvis_eval.real.align import align
+
+    notes = melody()
+    result = align(notes, write_audio(tmp_path / "a.wav", notes, noise=0.1))
+    assert abs(result.offset_s) <= 0.03
+    assert result.passed, result
+
+
+def test_a_three_percent_tempo_error_fails(tmp_path, librosa):
+    """Over the melody's 10.2 s, 3% slips 0.31 s: no single offset keeps much
+    more than half the notes within 80 ms. That is a wrong tempo map."""
+    from guitarvis_eval.real.align import align
+
+    played = melody()
+    result = align(scaled(played, 1.03, 0.0), write_audio(tmp_path / "a.wav", played))
+    assert not result.passed, result
+    assert result.drift_s < -0.2, result
+
+
+def test_a_slow_annotation_off_by_a_shift_passes_with_negative_drift(tmp_path, librosa):
+    """1% slow and 0.25 s early: the offset is positive (move it later) and
+    the drift negative (the audio runs ahead), about 1% of 10.2 s."""
+    from guitarvis_eval.real.align import align
+
+    played = melody()
+    audio = write_audio(tmp_path / "a.wav", played)
+    result = align(scaled(played, 1.01, -0.25), audio)
+    assert 0.1 < result.offset_s < 0.3, result
+    assert -0.2 < result.drift_s < -0.05, result
+    assert result.passed, result
+
+
+def test_a_fast_annotation_off_by_a_shift_passes_with_positive_drift(tmp_path, librosa):
+    """1% fast and 0.2 s late: the offset is negative, the drift positive."""
+    from guitarvis_eval.real.align import align
+
+    played = melody()
+    audio = write_audio(tmp_path / "a.wav", played)
+    result = align(scaled(played, 0.99, 0.2), audio)
+    assert -0.25 < result.offset_s < -0.05, result
+    assert 0.05 < result.drift_s < 0.2, result
+    assert result.passed, result
 
 
 def _imported_modules(path: Path) -> set[str]:
