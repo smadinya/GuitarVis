@@ -143,7 +143,8 @@
         "drift_s": -0.0906,
         "passed": true,
         "threshold": 0.65
-      }
+      },
+      "spot_checked": true
     }
   },
   {
