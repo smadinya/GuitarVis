@@ -12,6 +12,9 @@ dependencies = ["guitarvis-core", "guitarvis-worker"]
 # published results. Oracle mode — the default — needs none of it.
 [project.optional-dependencies]
 full = ["guitarvis-worker[ml]", "mir_eval>=0.8"]
+# Real-song truth from published tab: Guitar Pro files, via PyGuitarPro.
+# MusicXML needs nothing (stdlib).
+real = ["pyguitarpro>=0.9"]
 
 [build-system]
 requires = ["hatchling"]
