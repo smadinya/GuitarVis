@@ -232,3 +232,25 @@ def test_a_root_inside_a_fake_repo_without_git_is_refused(tmp_path, monkeypatch)
     with pytest.raises(ManifestError):
         checked_root(tmp_path / "eval" / "real")
     assert checked_root(tmp_path.parent / "elsewhere") == tmp_path.parent / "elsewhere"
+
+
+def test_an_audio_member_is_optional_and_loaded(tmp_path):
+    row = open_row()
+    assert load(tmp_path, [row])[0].audio.member is None
+    row = open_row()
+    row["audio"]["member"] = "P3_music/audio/directinput/take_01.wav"
+    assert load(tmp_path, [row])[0].audio.member == (
+        "P3_music/audio/directinput/take_01.wav"
+    )
+
+
+@pytest.mark.parametrize(
+    "member",
+    ["../x.wav", "a/../x.wav", "/x.wav", "\\x.wav", "a\\..\\x.wav", "C:/x.wav",
+     "C:x.wav", "a\0b.wav", "", "a//b.wav", "./a.wav", 5, None],
+)  # fmt: skip
+def test_an_unsafe_audio_member_is_refused(tmp_path, member):
+    row = open_row()
+    row["audio"]["member"] = member
+    with pytest.raises(ManifestError, match=r"O01.*audio\.member"):
+        load(tmp_path, [row])

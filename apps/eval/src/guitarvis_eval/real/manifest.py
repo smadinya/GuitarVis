@@ -57,6 +57,7 @@ class AudioSource:
     md5: str
     license: str
     attribution: str
+    member: str | None = None  # a path inside the archive at `url`
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,24 @@ def check_cell(cell: Any) -> None:
     for key, allowed in CELL_VALUES.items():
         if cell.get(key) not in allowed:
             raise ManifestError(f"cell.{key} must be one of {', '.join(allowed)}")
+
+
+def check_member(value: Any) -> None:
+    """Raise ManifestError unless `value` is a safe path inside an archive:
+    relative, no `..`, `.` or empty segment, no drive prefix, no NUL. It is
+    only ever a lookup key in the archive, never a filesystem path."""
+    if not isinstance(value, str) or not value:
+        raise ManifestError("audio.member must be a path inside the archive")
+    segments = re.split(r"[/\\]", value)
+    if (
+        "\0" in value
+        or re.match(r"^[A-Za-z]:", value)
+        or any(s in ("", ".", "..") for s in segments)
+    ):
+        raise ManifestError(
+            "audio.member must be a relative path with no .. segment, "
+            "no leading separator and no drive"
+        )
 
 
 def _seconds(value: Any) -> float:
@@ -192,7 +211,15 @@ def _parse_row(raw: Any, position: int) -> Row:
             for key in _AUDIO_KEYS:
                 if not isinstance(raw_audio.get(key), str) or not raw_audio[key]:
                     raise fail(f"audio.{key} is required")
-            audio = AudioSource(**{key: raw_audio[key] for key in _AUDIO_KEYS})
+            member = raw_audio.get("member")
+            if "member" in raw_audio:
+                try:
+                    check_member(member)
+                except ManifestError as error:
+                    raise fail(str(error)) from None
+            audio = AudioSource(
+                **{key: raw_audio[key] for key in _AUDIO_KEYS}, member=member
+            )
         truth = raw.get("truth")
         if truth is not None and not isinstance(truth, dict):
             raise fail("truth must be an object")

@@ -7,7 +7,14 @@ import pytest
 from guitarvis_eval.download import md5_of
 from guitarvis_eval.real import data
 from guitarvis_eval.real.manifest import audio_path, load_manifest
-from real_fixtures import cell, duration, make_committed, needs_ffmpeg, write_wav
+from real_fixtures import (
+    cell,
+    duration,
+    make_committed,
+    needs_ffmpeg,
+    write_wav,
+    write_zip,
+)
 
 
 def open_row(url: str, md5: str, rid="O1") -> dict:
@@ -108,3 +115,91 @@ def test_an_interrupted_cut_leaves_nothing_the_runner_would_pick_up(
 def load_manifest_rows(tmp_path: Path):
     committed = make_committed(tmp_path, [open_row("file:///x.wav", "ab")])
     return load_manifest(committed / "manifest.json")
+
+
+# --- archive members ---------------------------------------------------------
+
+MEMBER_A = "P3_music/audio/directinput/take_01.wav"
+MEMBER_B = "P3_music/audio/micamp/take_02.wav"
+
+
+def archive_rows(url: str, md5: str, members=(MEMBER_A, MEMBER_B)) -> list[dict]:
+    rows = []
+    for i, member in enumerate(members, 1):
+        row = open_row(url, md5, rid=f"O{i}")
+        row["audio"]["member"] = member
+        rows.append(row)
+    return rows
+
+
+@needs_ffmpeg
+def test_two_rows_sharing_an_archive_download_it_once(tmp_path, monkeypatch):
+    a, b = tmp_path / "a.wav", tmp_path / "b.wav"
+    write_wav(a, 8.0)
+    write_wav(b, 8.0)
+    zipped = tmp_path / "remote" / "P3_music.zip"
+    write_zip(zipped, {MEMBER_A: a.read_bytes(), MEMBER_B: b.read_bytes(),
+                       "P3_music/midi/midi_01.mid": b"x" * 5000})  # fmt: skip
+    digest = md5_of(zipped)
+    make_committed(tmp_path, archive_rows(zipped.as_uri(), digest))
+    fetched: list[str] = []
+    real_urlopen = data.urllib.request.urlopen
+
+    def counting(url, *args, **kwargs):
+        fetched.append(url)
+        return real_urlopen(url, *args, **kwargs)
+
+    monkeypatch.setattr(data.urllib.request, "urlopen", counting)
+    assert run(tmp_path) == 0
+    assert len(fetched) == 1
+    for rid in ("O1", "O2"):
+        assert abs(duration(tmp_path / "real" / "audio" / f"{rid}.wav") - 3.0) < 0.05
+    source = tmp_path / "real" / "source"
+    assert sorted(p.name for p in source.iterdir()) == [f"{digest}.zip"]
+    zipped.unlink()  # the cached archive means a rerun after deleting a cut is offline
+    (tmp_path / "real" / "audio" / "O1.wav").unlink()
+    assert run(tmp_path) == 0
+    assert len(fetched) == 1
+
+
+@needs_ffmpeg
+def test_a_wrong_archive_md5_is_refused_and_nothing_is_kept(tmp_path, capsys):
+    a = tmp_path / "a.wav"
+    write_wav(a, 8.0)
+    zipped = tmp_path / "remote" / "z.zip"
+    write_zip(zipped, {MEMBER_A: a.read_bytes()})
+    make_committed(tmp_path, archive_rows(zipped.as_uri(), "0" * 32, (MEMBER_A,)))
+    assert run(tmp_path) == 1
+    assert "O1" in capsys.readouterr().err
+    assert not list((tmp_path / "real" / "source").iterdir())
+
+
+@needs_ffmpeg
+def test_a_member_missing_from_the_archive_is_refused(tmp_path, capsys):
+    zipped = tmp_path / "remote" / "z.zip"
+    write_zip(zipped, {"other.wav": b"x"})
+    make_committed(tmp_path, archive_rows(zipped.as_uri(), md5_of(zipped), (MEMBER_A,)))
+    assert run(tmp_path) == 1
+    assert "O1" in capsys.readouterr().err
+    assert not (tmp_path / "real" / "audio" / "O1.wav").exists()
+
+
+def test_a_zip_slip_member_name_is_refused_by_the_manifest(tmp_path):
+    zipped = tmp_path / "remote" / "z.zip"
+    write_zip(zipped, {"../evil.wav": b"x"})
+    make_committed(
+        tmp_path, archive_rows(zipped.as_uri(), md5_of(zipped), ("../evil.wav",))
+    )
+    assert run(tmp_path) == 2
+    assert not (tmp_path / "evil.wav").exists()
+
+
+@pytest.mark.parametrize("name", ["../evil.wav", "/abs.wav", "C:/x.wav"])
+def test_extract_member_refuses_a_hostile_name_and_never_writes_it(tmp_path, name):
+    zipped = tmp_path / "z.zip"
+    write_zip(zipped, {name: b"x"})
+    dest = tmp_path / "out" / "m.part"
+    with pytest.raises(OSError, match="member"):
+        data.extract_member(zipped, name, dest)
+    assert not dest.exists()
+    assert not (tmp_path / "evil.wav").exists()

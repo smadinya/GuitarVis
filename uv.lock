@@ -1016,6 +1016,7 @@ full = [
     { name = "mir-eval" },
 ]
 real = [
+    { name = "mido" },
     { name = "pyguitarpro" },
 ]
 
@@ -1024,6 +1025,7 @@ requires-dist = [
     { name = "guitarvis-core", editable = "packages/core" },
     { name = "guitarvis-worker", editable = "apps/worker" },
     { name = "guitarvis-worker", extras = ["ml"], marker = "extra == 'full'", editable = "apps/worker" },
+    { name = "mido", marker = "extra == 'real'", specifier = ">=1.3" },
     { name = "mir-eval", marker = "extra == 'full'", specifier = ">=0.8" },
     { name = "pyguitarpro", marker = "extra == 'real'", specifier = ">=0.9" },
 ]

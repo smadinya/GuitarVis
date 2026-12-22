@@ -1,6 +1,9 @@
 """`make real-data`: fetch the `open` rows' audio and cut each excerpt window.
 
-The manifest's MD5 is of the downloaded source file. The source is cached
+The manifest's MD5 is of the downloaded source file. A row with
+`audio.member` downloads an archive instead, cached once per MD5 as
+`source/<md5>.zip` and shared by every row that names it; the member is
+streamed out of it into a temp file, never extracted by name. The source is cached
 under `<real dir>/source/`, then the manifest window is cut out of it into
 `<real dir>/audio/<id>.wav`, because the runner treats that file as already
 being the excerpt (annotation onsets are window-relative).
@@ -10,11 +13,15 @@ opaque id only.
 """
 
 import argparse
+import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import wave
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from urllib.parse import urlparse
@@ -23,10 +30,13 @@ from guitarvis_eval.download import CHUNK, ChecksumMismatch, md5_of
 from guitarvis_eval.real.manifest import (
     ManifestError,
     Row,
+    check_member,
     load_manifest,
     resolve_root,
 )
 from guitarvis_eval.real.run import COMMITTED_DIR
+
+_MD5 = re.compile(r"[0-9a-f]{32}")
 
 
 def cut_window(source: Path, start: float, end: float, out: Path) -> None:
@@ -62,25 +72,88 @@ def cut_window(source: Path, start: float, end: float, out: Path) -> None:
         partial.unlink(missing_ok=True)
 
 
-def _fetch_source(row: Row, root: Path) -> Path:
-    assert row.audio is not None
-    suffix = Path(urlparse(row.audio.url).path).suffix or ".audio"
-    source = root / "source" / f"{row.id}{suffix}"
-    if source.is_file() and md5_of(source) == row.audio.md5:
+def _download(url: str, md5: str, source: Path, label: str) -> Path:
+    """`source` holds `url`'s bytes, whose MD5 is `md5`. A cached file with the
+    right MD5 is reused; a wrong download is removed, never kept."""
+    if source.is_file() and md5_of(source) == md5:
         return source
     source.parent.mkdir(parents=True, exist_ok=True)
     partial = source.with_name(source.name + ".part")
     with (
-        urllib.request.urlopen(row.audio.url, timeout=60) as response,
+        urllib.request.urlopen(url, timeout=60) as response,
         partial.open("wb") as out,
     ):
         shutil.copyfileobj(response, out, CHUNK)
     actual = md5_of(partial)
-    if actual != row.audio.md5:
+    if actual != md5:
         partial.unlink()
-        raise ChecksumMismatch(f"{row.id}: expected MD5 {row.audio.md5}, got {actual}")
+        raise ChecksumMismatch(f"{label}: expected MD5 {md5}, got {actual}")
     partial.replace(source)
     return source
+
+
+def _fetch_source(row: Row, root: Path) -> Path:
+    assert row.audio is not None
+    suffix = Path(urlparse(row.audio.url).path).suffix or ".audio"
+    source = root / "source" / f"{row.id}{suffix}"
+    return _download(row.audio.url, row.audio.md5, source, row.id)
+
+
+def _fetch_archive(row: Row, root: Path) -> Path:
+    """The archive at the row's URL, cached once per MD5 as `source/<md5>.zip`."""
+    assert row.audio is not None
+    md5 = row.audio.md5.lower()
+    if not _MD5.fullmatch(md5):
+        raise OSError(f"{row.id}: the archive's MD5 is not 32 hex digits")
+    return _download(row.audio.url, md5, root / "source" / f"{md5}.zip", row.id)
+
+
+def extract_member(archive: Path, member: str, dest: Path) -> None:
+    """Stream the archive entry named `member` into the file `dest`.
+
+    `member` is only a lookup key: it is checked, never turned into a path, and
+    nothing is extracted but that one entry, into `dest`, which the caller
+    chose. Raises OSError if the name is unsafe or not in the archive.
+    """
+    try:
+        check_member(member)
+    except ManifestError as error:
+        raise OSError(f"the archive member is refused: {error}") from None
+    try:
+        with zipfile.ZipFile(archive) as z:
+            try:
+                info = z.getinfo(member)
+            except KeyError:
+                raise OSError("the member is not in the archive") from None
+            if info.is_dir():
+                raise OSError("the member is a directory, not audio")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as src, dest.open("wb") as out:
+                shutil.copyfileobj(src, out, CHUNK)
+    except zipfile.BadZipFile as error:
+        raise OSError("the archive is not a readable zip") from error
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+
+
+def _cut_row(row: Row, root: Path, target: Path) -> None:
+    assert row.audio is not None and row.window is not None
+    if row.audio.member is None:
+        cut_window(_fetch_source(row, root), row.window[0], row.window[1], target)
+        return
+    archive = _fetch_archive(row, root)
+    # A temp file of ours in source/, named by mkstemp: nothing from the
+    # archive decides where it lands. It ends in .part, so it is never audio.
+    (root / "source").mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=root / "source", prefix=".member-", suffix=".part")
+    os.close(fd)
+    temp = Path(name)
+    try:
+        extract_member(archive, row.audio.member, temp)
+        cut_window(temp, row.window[0], row.window[1], target)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -115,8 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         assert row.audio is not None and row.window is not None
         print(f"{row.id}: fetching", file=sys.stderr)
         try:
-            source = _fetch_source(row, root)
-            cut_window(source, row.window[0], row.window[1], target)
+            _cut_row(row, root, target)
         except (OSError, ChecksumMismatch) as error:
             print(f"error: {row.id}: {error}", file=sys.stderr)
             return 1

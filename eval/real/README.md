@@ -45,7 +45,10 @@ anything is written. Flags:
   `--pair ID` names the solo excerpt a full mix pairs with.
 - Truth, one of `--annotation FILE.json`, `--jams FILE.jams` (EGSet12: fret
   is derived from the MIDI value and string; notes past the file's duration are
-  dropped or clipped and counted in the row's `truth`), or `--tab FILE` (Guitar Pro or
+  dropped or clipped and counted in the row's `truth`), `--midi FILE.mid`
+  (Guitar-TECHS, open only: six string tracks named e, B, G, D, A, E; fret is
+  MIDI minus the open string; legato overlaps end at the next onset; a fret outside 0-24
+  refuses the file; `--window` also cuts the truth; needs `--extra real`), or `--tab FILE` (Guitar Pro or
   MusicXML) with `--bars FIRST LAST`. For Guitar Pro, `--track N` picks the
   track.
 - `--tab-start SECONDS` is **required with `--tab`**. It is on the tab's own
@@ -58,6 +61,10 @@ anything is written. Flags:
   downloaded source file: its MD5 must equal `--md5` or nothing is written.
   The window is cut into `audio/<id>.wav`; for an EGSet12 excerpt use the whole
   file, `--window 0 DURATION`.
+- `--member PATH` (open only) says `--audio` is an archive whose MD5 is `--md5`
+  (`--url` is the archive's URL); the excerpt is that member cut to `--window`.
+  The member is a relative path with no `..`; it is streamed out of the zip,
+  never extracted by name. The row records it as `audio.member`.
 - `--title T` (local only) goes to `local/index.json`.
 
 ```
@@ -73,6 +80,8 @@ To supply `local` audio, add it with `--tier local`: it cuts the window into
 
 ```
 make real-data                     # fetch open audio, cut windows
+                                   # (an archive is cached once per MD5 as
+                                   # source/<md5>.zip and shared by its rows)
 make real-check                    # align annotations to audio (needs --extra ml)
 make eval ARGS="--dataset real --full --split heldout"
 ```

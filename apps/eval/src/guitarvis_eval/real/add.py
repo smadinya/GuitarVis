@@ -19,15 +19,17 @@ from typing import Any
 
 from guitarvis_eval.download import md5_of
 from guitarvis_eval.real.annotation import AnnotationError, read_annotation
-from guitarvis_eval.real.data import cut_window
+from guitarvis_eval.real.data import cut_window, extract_member
 from guitarvis_eval.real.jamsimport import JamsImport, JamsImportError, import_jams
 from guitarvis_eval.real.manifest import (
     ManifestError,
     check_cell,
+    check_member,
     check_opaque,
     load_manifest,
     resolve_root,
 )
+from guitarvis_eval.real.midiimport import MidiImport, MidiImportError, import_midi
 from guitarvis_eval.real.run import COMMITTED_DIR, cell_label
 from guitarvis_eval.real.tabimport import (
     TabImportError,
@@ -85,6 +87,7 @@ def _build_parser() -> argparse.ArgumentParser:
     truth.add_argument("--tab", type=Path)
     truth.add_argument("--annotation", type=Path)
     truth.add_argument("--jams", type=Path, help="an EGSet12-style JAMS file")
+    truth.add_argument("--midi", type=Path, help="a Guitar-TECHS per-string MIDI file")
     p.add_argument("--bars", type=int, nargs=2, metavar=("FIRST", "LAST"),
                    help="bars to import from --tab (1-based, inclusive)")  # fmt: skip
     p.add_argument("--track", type=int, default=0, help="Guitar Pro track index")
@@ -97,6 +100,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--window", type=float, nargs=2, required=True,
                    metavar=("START", "END"))  # fmt: skip
     p.add_argument("--tier", choices=("own", "local", "open"), required=True)
+    p.add_argument(
+        "--member",
+        help="open only: --audio is an archive (MD5 given by --md5); "
+        "the excerpt is this member, cut to --window",
+    )
     p.add_argument("--url", help="open only: where the source audio is fetched")
     p.add_argument("--md5", help="open only: MD5 of the source file given by --audio")
     p.add_argument("--license", help="open only")
@@ -112,10 +120,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _annotation_json(
-    args: argparse.Namespace, jams: JamsImport | None = None
+    args: argparse.Namespace, imported: JamsImport | MidiImport | None = None
 ) -> dict[str, Any]:
-    if jams is not None:
-        return jams.annotation
+    if imported is not None:
+        return imported.annotation
     if args.annotation is not None:
         try:
             data = json.loads(args.annotation.read_text())
@@ -148,14 +156,16 @@ def _annotation_json(
 _OPEN_FLAGS = ("url", "md5", "license", "attribution", "origin")
 
 
-def _check_open(args: argparse.Namespace) -> JamsImport | None:
-    """The open-only flags, the source's MD5 and the JAMS truth, before any write."""
+def _check_open(args: argparse.Namespace) -> JamsImport | MidiImport | None:
+    """The open-only flags, the source's MD5 and the JAMS or MIDI truth, before
+    any write."""
     given = [k for k in _OPEN_FLAGS if getattr(args, k) is not None]
     if args.tier != "open":
         if given:
             raise AddError(f"--{given[0]} is only for --tier open")
-        if args.jams is not None:
-            raise AddError("--jams is only for --tier open")
+        for key in ("jams", "midi", "member"):
+            if getattr(args, key) is not None:
+                raise AddError(f"--{key} is only for --tier open")
         return None
     missing = [k for k in _OPEN_FLAGS if not getattr(args, k)]
     if missing:
@@ -168,12 +178,19 @@ def _check_open(args: argparse.Namespace) -> JamsImport | None:
         raise AddError(
             f"{args.id}: the source's MD5 {actual[:8]} is not the stated {args.md5[:8]}"
         )
-    if args.jams is None:
-        return None
+    if args.member is not None:
+        try:
+            check_member(args.member)
+        except ManifestError as error:
+            raise AddError(f"{args.id}: {error}") from None
     try:
-        return import_jams(args.jams)
-    except JamsImportError as error:
+        if args.jams is not None:
+            return import_jams(args.jams)
+        if args.midi is not None:
+            return import_midi(args.midi, start=args.window[0], end=args.window[1])
+    except (JamsImportError, MidiImportError) as error:
         raise AddError(f"{args.id}: {error}") from error
+    return None
 
 
 def _add(args: argparse.Namespace) -> None:
@@ -192,7 +209,7 @@ def _add(args: argparse.Namespace) -> None:
     if end <= start:
         raise AddError("the window must end after it starts")
     local = args.tier == "local"
-    jams = _check_open(args)
+    imported = _check_open(args)
 
     row: dict[str, Any] = {"id": args.id, "song": args.song}
     if args.pair is not None:
@@ -210,8 +227,10 @@ def _add(args: argparse.Namespace) -> None:
             "source": "url",
             "tempo_map_note": None,
         }
-        if jams is not None:  # unmeasured counts are omitted, never zero
-            row["truth"].update(clipped=jams.clipped, dropped=jams.dropped)
+        if args.member is not None:
+            row["audio"]["member"] = args.member
+        if imported is not None:  # unmeasured counts are omitted, never zero
+            row["truth"].update(clipped=imported.clipped, dropped=imported.dropped)
 
     try:
         existing: list[dict[str, Any]] = json.loads(manifest.read_text())
@@ -234,7 +253,8 @@ def _add(args: argparse.Namespace) -> None:
             raise AddError(str(error)) from error
 
         annotation = stage / f"{args.id}.json"
-        annotation.write_text(json.dumps(_annotation_json(args, jams), indent=2) + "\n")
+        body = _annotation_json(args, imported)
+        annotation.write_text(json.dumps(body, indent=2) + "\n")
         try:
             read_annotation(
                 annotation, excerpt_id=args.id,
@@ -245,7 +265,16 @@ def _add(args: argparse.Namespace) -> None:
             raise AddError(str(error)) from error
 
         wav = stage / f"{args.id}.wav"
-        cut_window(args.audio, start, end, wav)
+        if args.member is None:
+            cut_window(args.audio, start, end, wav)
+        else:
+            # Streamed into a temp file of ours, never extracted by name.
+            member_file = stage / "member.part"
+            try:
+                extract_member(args.audio, args.member, member_file)
+                cut_window(member_file, start, end, wav)
+            except OSError as error:
+                raise AddError(f"{args.id}: {error}") from error
 
         index_path = root / "local" / "index.json"
         index_before: str | None = None

@@ -420,3 +420,142 @@ def test_open_row_from_an_annotation_omits_clip_counts(tmp_path):
     (row,) = json.loads((committed / "manifest.json").read_text())
     assert row["truth"] == {"origin": "hand", "source": "url",
                             "tempo_map_note": None}  # fmt: skip
+
+
+# --- open tier, MIDI truth and an archive member ---------------------------
+
+MEMBER = "P3_music/audio/directinput/take_01.wav"
+
+
+def _midi_setup(tmp_path: Path, member: str = MEMBER):
+    from real_fixtures import write_zip
+    from test_real_midiimport import write_smf
+
+    wav = tmp_path / "member.wav"
+    write_wav(wav, 6.0)
+    zipped = tmp_path / "P3_music.zip"
+    write_zip(zipped, {member: wav.read_bytes()})
+    mid = write_smf(tmp_path / "m.mid", {"E": [(960, 960, 40), (9600, 960, 41)]})
+    return zipped, mid
+
+
+def run_midi(tmp_path: Path, *extra: str, md5: str | None = None, member=MEMBER,
+             window=("0", "4")):  # fmt: skip
+    zipped, mid = _midi_setup(tmp_path, member)
+    digest = md5 or hashlib.md5(zipped.read_bytes()).hexdigest()
+    return add.main([
+        "--id", "G1", "--song", "S1", "--audio", str(zipped), "--member", member,
+        "--midi", str(mid),
+        "--cell", CELL, "--window", *window, "--tier", "open", "--split", "dev",
+        "--url", "https://example.org/P3_music.zip", "--md5", digest,
+        "--license", "CC BY 4.0", "--attribution", "A. Author",
+        "--origin", "Guitar-TECHS MIDI",
+        "--real-dir", str(tmp_path / "real"),
+        "--committed-dir", str(tmp_path / "committed"), *extra,
+    ])  # fmt: skip
+
+
+@needs_ffmpeg
+def test_open_add_from_an_archive_member_and_midi(tmp_path):
+    committed = make_committed(tmp_path)
+    assert run_midi(tmp_path) == 0
+    assert abs(duration(tmp_path / "real" / "audio" / "G1.wav") - 4.0) < 0.05
+    notes = json.loads((committed / "annotations" / "G1.json").read_text())["notes"]
+    assert [n["midi"] for n in notes] == [40]  # the 5.0 s note is outside the window
+    (row,) = json.loads((committed / "manifest.json").read_text())
+    assert row["audio"]["member"] == MEMBER
+    assert (
+        row["audio"]["md5"]
+        == hashlib.md5((tmp_path / "P3_music.zip").read_bytes()).hexdigest()
+    )
+    assert row["truth"]["dropped"] == 1 and row["truth"]["clipped"] == 0
+    assert not list((tmp_path / "real").rglob("*.zip"))  # add does not cache it
+
+
+@needs_ffmpeg
+def test_a_wrong_archive_md5_writes_nothing(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    before = (committed / "manifest.json").read_text()
+    assert run_midi(tmp_path, md5="0" * 32) == 1
+    assert "G1" in capsys.readouterr().err
+    assert (committed / "manifest.json").read_text() == before
+    assert files(committed) == {"manifest.json"}
+    assert not (tmp_path / "real").exists() or not files(tmp_path / "real")
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("member", ["../evil.wav", "/abs.wav", "C:/x.wav"])
+def test_a_hostile_member_is_refused_even_in_a_hostile_archive(
+    tmp_path, capsys, member
+):
+    committed = make_committed(tmp_path)
+    assert run_midi(tmp_path, member=member) == 1
+    assert "audio.member" in capsys.readouterr().err
+    assert files(committed) == {"manifest.json"}
+    assert not (tmp_path / "evil.wav").exists()
+
+
+@needs_ffmpeg
+def test_a_member_that_is_not_in_the_archive_is_refused(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    zipped, mid = _midi_setup(tmp_path)
+    argv = [
+        "--id", "G1", "--song", "S1", "--audio", str(zipped),
+        "--member", "P3_music/audio/directinput/other.wav", "--midi", str(mid),
+        "--cell", CELL, "--window", "0", "4", "--tier", "open", "--split", "dev",
+        "--url", "https://example.org/z.zip",
+        "--md5", hashlib.md5(zipped.read_bytes()).hexdigest(),
+        "--license", "CC BY 4.0", "--attribution", "A", "--origin", "x",
+        "--real-dir", str(tmp_path / "real"), "--committed-dir", str(committed),
+    ]  # fmt: skip
+    assert add.main(argv) == 1
+    assert "G1" in capsys.readouterr().err
+    assert files(committed) == {"manifest.json"}
+
+
+@needs_ffmpeg
+def test_a_midi_fret_out_of_range_is_refused_with_nothing_written(tmp_path, capsys):
+    from test_real_midiimport import write_smf
+
+    committed = make_committed(tmp_path)
+    zipped, _ = _midi_setup(tmp_path)
+    bad = write_smf(tmp_path / "bad.mid", {"E": [(0, 480, 90)]})
+    assert run_midi(tmp_path) == 0  # control: the good file is accepted
+    (committed / "annotations" / "G1.json").unlink()
+    (committed / "manifest.json").write_text("[]")
+    (tmp_path / "real" / "audio" / "G1.wav").unlink()
+    argv = [
+        "--id", "G1", "--song", "S1", "--audio", str(zipped), "--member", MEMBER,
+        "--midi", str(bad), "--cell", CELL, "--window", "0", "4",
+        "--tier", "open", "--split", "dev", "--url", "https://example.org/z.zip",
+        "--md5", hashlib.md5(zipped.read_bytes()).hexdigest(),
+        "--license", "CC BY 4.0", "--attribution", "A", "--origin", "x",
+        "--real-dir", str(tmp_path / "real"), "--committed-dir", str(committed),
+    ]  # fmt: skip
+    assert add.main(argv) == 1
+    assert "track E" in capsys.readouterr().err
+    assert files(committed) == {"manifest.json"}
+
+
+@pytest.mark.parametrize("tier", ["own", "local"])
+def test_midi_and_member_are_refused_outside_open(tmp_path, capsys, tier):
+    make_committed(tmp_path)
+    for flag in ("--midi", "--member"):
+        argv = ["--id", "T1", "--song", "S1", "--audio", "a", "--cell", CELL,
+                "--window", "0", "4", "--tier", tier, "--split", "dev",
+                "--real-dir", str(tmp_path / "real"),
+                "--committed-dir", str(tmp_path / "committed")]  # fmt: skip
+        argv += ["--annotation", "x", flag, "y"] if flag == "--member" else [flag, "y"]
+        assert add.main(argv) == 1
+        err = capsys.readouterr().err
+        if tier == "own":
+            assert f"{flag} is only for --tier open" in err
+        else:
+            assert "T1" in err and "not added" in err
+
+
+def test_midi_is_exclusive_with_the_other_truth_sources(tmp_path):
+    with pytest.raises(SystemExit):
+        add.main(["--id", "E1", "--song", "S1", "--audio", "a", "--midi", "m",
+                  "--jams", "j", "--cell", CELL, "--window", "0", "6",
+                  "--tier", "open", "--split", "dev"])  # fmt: skip

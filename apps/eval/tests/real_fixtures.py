@@ -58,3 +58,13 @@ def make_committed(tmp_path: Path, rows: list | None = None) -> Path:
     (committed / "annotations").mkdir(parents=True)
     (committed / "manifest.json").write_text(json.dumps(rows or [], indent=2))
     return committed
+
+
+def write_zip(path: Path, members: dict[str, bytes]) -> None:
+    """A zip whose member names are used as given, hostile ones included."""
+    import zipfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in members.items():
+            z.writestr(name, data)
