@@ -368,3 +368,55 @@ def test_open_fields_are_required_for_open_and_rejected_elsewhere(tmp_path, caps
     make_committed(tmp_path)
     assert run(tmp_path, tier="open") == 1  # no --url etc.
     assert run(tmp_path, "--url", "https://example.org/x") == 1  # own + --url
+
+
+def _jams_args(tmp_path: Path, tier: str, *extra: str) -> list[str]:
+    jams = write_jams(tmp_path, "secret-jams", notes=[(0.5, 0.5, 40, 0)])
+    src = tmp_path / "my-secret-recording.wav"
+    write_wav(src, 6.0)
+    return [
+        "--id", "T1", "--song", "S1", "--audio", str(src), "--jams", str(jams),
+        "--cell", CELL, "--window", "0", "6", "--tier", tier, "--split", "dev",
+        "--real-dir", str(tmp_path / "real"),
+        "--committed-dir", str(tmp_path / "committed"), *extra,
+    ]  # fmt: skip
+
+
+def test_jams_is_refused_cleanly_for_own(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    assert add.main(_jams_args(tmp_path, "own", "--bars", "1", "2")) == 1
+    assert "--jams is only for --tier open" in capsys.readouterr().err
+    assert files(committed) == {"manifest.json"}
+    assert not (tmp_path / "real").exists()
+
+
+def test_jams_is_refused_cleanly_for_local(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    assert add.main(_jams_args(tmp_path, "local", "--title", TITLE)) == 1
+    out = capsys.readouterr()
+    for text in (out.out, out.err):
+        assert "secret" not in text and TITLE not in text
+    assert "T1" in out.err
+    assert files(committed) == {"manifest.json"}
+    assert not (tmp_path / "real").exists()
+
+
+@needs_ffmpeg
+def test_open_row_from_an_annotation_omits_clip_counts(tmp_path):
+    committed = make_committed(tmp_path)
+    src = tmp_path / "source.wav"
+    write_wav(src, 6.0)
+    ann = tmp_path / "ann.json"
+    ann.write_text(json.dumps(annotation()))
+    code = add.main([
+        "--id", "E1", "--song", "S1", "--audio", str(src),
+        "--annotation", str(ann), "--cell", CELL, "--window", "0", "6",
+        "--tier", "open", "--split", "dev", "--url", "https://example.org/x.wav",
+        "--md5", hashlib.md5(src.read_bytes()).hexdigest(),
+        "--license", "CC BY 4.0", "--attribution", "A", "--origin", "hand",
+        "--real-dir", str(tmp_path / "real"), "--committed-dir", str(committed),
+    ])  # fmt: skip
+    assert code == 0
+    (row,) = json.loads((committed / "manifest.json").read_text())
+    assert row["truth"] == {"origin": "hand", "source": "url",
+                            "tempo_map_note": None}  # fmt: skip

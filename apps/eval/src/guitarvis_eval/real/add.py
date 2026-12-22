@@ -154,6 +154,8 @@ def _check_open(args: argparse.Namespace) -> JamsImport | None:
     if args.tier != "open":
         if given:
             raise AddError(f"--{given[0]} is only for --tier open")
+        if args.jams is not None:
+            raise AddError("--jams is only for --tier open")
         return None
     missing = [k for k in _OPEN_FLAGS if not getattr(args, k)]
     if missing:
@@ -204,10 +206,12 @@ def _add(args: argparse.Namespace) -> None:
             "license": args.license, "attribution": args.attribution,
         }  # fmt: skip
         row["truth"] = {
-            "origin": args.origin, "source": "url", "tempo_map_note": None,
-            "clipped": jams.clipped if jams else 0,
-            "dropped": jams.dropped if jams else 0,
-        }  # fmt: skip
+            "origin": args.origin,
+            "source": "url",
+            "tempo_map_note": None,
+        }
+        if jams is not None:  # unmeasured counts are omitted, never zero
+            row["truth"].update(clipped=jams.clipped, dropped=jams.dropped)
 
     try:
         existing: list[dict[str, Any]] = json.loads(manifest.read_text())
