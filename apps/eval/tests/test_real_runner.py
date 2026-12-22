@@ -274,3 +274,18 @@ def test_split_choices_per_dataset(tmp_path, capsys):
         main(["--dataset", "real", "--split", "test"])
     with pytest.raises(SystemExit):
         main(["--split", "heldout"])
+
+
+def test_skipped_local_ids_are_named_when_nothing_is_left_to_score(tmp_path, capsys):
+    committed, root = build(tmp_path)
+    rows = [r for r in json.loads((committed / "manifest.json").read_text())
+            if r["id"] == "L1"]  # fmt: skip
+    (committed / "manifest.json").write_text(json.dumps(rows))
+    code = main(
+        ["--dataset", "real", "--full", "--data-dir", str(root),
+         "--committed-dir", str(committed), "--out", str(tmp_path / "out")]
+    )  # fmt: skip
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "excerpts to score" in err
+    assert "L1" in err and TITLE not in err

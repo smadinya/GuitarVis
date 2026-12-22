@@ -200,6 +200,8 @@ def _main_real(args: argparse.Namespace) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
     if not items:
+        if skipped:
+            print(f"skipped (no audio): {', '.join(skipped)}", file=sys.stderr)
         print(f"error: no {args.split} excerpts to score", file=sys.stderr)
         return 1
 
