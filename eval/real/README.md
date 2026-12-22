@@ -48,7 +48,8 @@ anything is written. Flags:
   dropped or clipped and counted in the row's `truth`), `--midi FILE.mid`
   (Guitar-TECHS, open only: six string tracks named e, B, G, D, A, E; fret is
   MIDI minus the open string; legato overlaps end at the next onset; a fret outside 0-24
-  refuses the file; `--window` also cuts the truth; needs `--extra real`), or `--tab FILE` (Guitar Pro or
+  refuses the file; `--window` also cuts the truth, and a note whose onset is before the window
+  start is dropped even if it sounds into the window; needs `--extra real`), or `--tab FILE` (Guitar Pro or
   MusicXML) with `--bars FIRST LAST`. For Guitar Pro, `--track N` picks the
   track.
 - `--tab-start SECONDS` is **required with `--tab`**. It is on the tab's own

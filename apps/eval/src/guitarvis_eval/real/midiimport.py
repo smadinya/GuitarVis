@@ -4,7 +4,9 @@
 The file is SMF type 1: track 0 holds the tempo map, tracks named `e`, `B`,
 `G`, `D`, `A`, `E` hold one string each. Fret is `midi - open string pitch`.
 A string sounds one note at a time, so a note that is still on when the next
-one starts on that string ends at the new onset (legato). This importer is for
+one starts on that string ends at the new onset (legato). With a window, a
+note whose onset is before `start` or at or after `end` is dropped, even if it
+sounds into the window; one crossing `end` is clipped to it. This importer is for
 `open`-tier data only, so its errors may name a track and a count, never a
 note value.
 """

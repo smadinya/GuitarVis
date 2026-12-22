@@ -15,7 +15,6 @@ opaque id only.
 import argparse
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,7 @@ import wave
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 from guitarvis_eval.download import CHUNK, ChecksumMismatch, md5_of
@@ -35,6 +35,11 @@ from guitarvis_eval.real.manifest import (
     resolve_root,
 )
 from guitarvis_eval.real.run import COMMITTED_DIR
+
+# One place for both `real-data` and `real-add`. Read at call time.
+MAX_ARCHIVE_BYTES = 1 << 30
+MAX_MEMBER_BYTES = 1 << 29
+MAX_SOURCE_BYTES = 1 << 30  # a plain source file, same bound as an archive
 
 _MD5 = re.compile(r"[0-9a-f]{32}")
 
@@ -72,6 +77,16 @@ def cut_window(source: Path, start: float, end: float, out: Path) -> None:
         partial.unlink(missing_ok=True)
 
 
+def _copy_capped(src: Any, out: Any, cap: int, what: str) -> None:
+    """Copy `src` to `out`, raising OSError once more than `cap` bytes arrive."""
+    total = 0
+    while chunk := src.read(CHUNK):
+        total += len(chunk)
+        if total > cap:
+            raise OSError(f"the {what} is larger than the {cap}-byte cap")
+        out.write(chunk)
+
+
 def _download(url: str, md5: str, source: Path, label: str) -> Path:
     """`source` holds `url`'s bytes, whose MD5 is `md5`. A cached file with the
     right MD5 is reused; a wrong download is removed, never kept."""
@@ -79,11 +94,19 @@ def _download(url: str, md5: str, source: Path, label: str) -> Path:
         return source
     source.parent.mkdir(parents=True, exist_ok=True)
     partial = source.with_name(source.name + ".part")
-    with (
-        urllib.request.urlopen(url, timeout=60) as response,
-        partial.open("wb") as out,
-    ):
-        shutil.copyfileobj(response, out, CHUNK)
+    cap = MAX_ARCHIVE_BYTES if source.suffix == ".zip" else MAX_SOURCE_BYTES
+    try:
+        with (
+            urllib.request.urlopen(url, timeout=60) as response,
+            partial.open("wb") as out,
+        ):
+            declared = response.headers.get("Content-Length")
+            if declared is not None and declared.isdigit() and int(declared) > cap:
+                raise OSError(f"the download is larger than the {cap}-byte cap")
+            _copy_capped(response, out, cap, "download")
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     actual = md5_of(partial)
     if actual != md5:
         partial.unlink()
@@ -127,9 +150,13 @@ def extract_member(archive: Path, member: str, dest: Path) -> None:
                 raise OSError("the member is not in the archive") from None
             if info.is_dir():
                 raise OSError("the member is a directory, not audio")
+            cap = MAX_MEMBER_BYTES
+            if info.file_size > cap:
+                raise OSError(f"the member is larger than the {cap}-byte cap")
             dest.parent.mkdir(parents=True, exist_ok=True)
+            # The header's size may lie: count what actually comes out.
             with z.open(info) as src, dest.open("wb") as out:
-                shutil.copyfileobj(src, out, CHUNK)
+                _copy_capped(src, out, cap, "member")
     except zipfile.BadZipFile as error:
         raise OSError("the archive is not a readable zip") from error
     except BaseException:
