@@ -107,25 +107,23 @@ def test_tied_notes_merge_into_one_duration(tmp_path):
     assert tab.notes[0].duration == pytest.approx(1.5)  # 3 quarters at 120 bpm
 
 
-def test_a_capo_is_recorded_and_frets_stay_from_the_nut(tmp_path):
-    # Capo 2; the player fingers fret 3 from the nut on the B string: D4 + ...
-    # B3 (59) + 3 = D4 (62).
-    tab = import_musicxml(
-        write_xml(
-            tmp_path,
-            measure(
-                1,
-                tab_note(2, 3, "D", 4) + rest(3),
-                tempo=120,
-                extra_attrs="<capo>2</capo>",
-            ),
-        ),
-        start_bar=1,
-        end_bar=1,
-    )
-    assert tab.capo == 2
-    assert [(n.fret, n.midi) for n in tab.notes] == [(3, 62)]
-    assert to_annotation_json(tab, window_start=0.0)["capo"] == 2
+def test_musicxml_a_capo_is_refused(tmp_path):
+    # v1 imports capo-free tabs only (spec 016: standard tuning). Which fret
+    # convention a capo'd tab uses is left to a later spec.
+    path = write_xml(
+        tmp_path,
+        measure(1, tab_note(2, 3, "D", 4) + rest(3), tempo=120,
+                extra_attrs="<capo>2</capo>"),
+    )  # fmt: skip
+    with pytest.raises(TabImportError, match="capo"):
+        import_musicxml(path, start_bar=1, end_bar=1)
+    plain = import_musicxml(
+        write_xml(tmp_path, measure(1, tab_note(2, 3, "D", 4) + rest(3), tempo=120,
+                                    extra_attrs="<capo>0</capo>")),
+        start_bar=1, end_bar=1,
+    )  # fmt: skip
+    assert plain.capo == 0
+    assert to_annotation_json(plain, window_start=0.0)["capo"] == 0
 
 
 def test_bar_selection_is_inclusive_and_seconds_start_at_the_region(tmp_path):
@@ -199,7 +197,7 @@ def test_output_round_trips_through_read_annotation(tmp_path):
     ] == [(43, 0), (64, 4)]
 
 
-def build_gp5(path: Path):
+def build_gp5(path: Path, capo: int = 0):
     gp = pytest.importorskip("guitarpro")
     m = gp.models
     song = m.Song()
@@ -207,7 +205,7 @@ def build_gp5(path: Path):
     track = song.tracks[0]
     song.newMeasure()  # a second bar
     track = song.tracks[0]
-    track.offset = 2  # capo 2
+    track.offset = capo
 
     def beat_at(voice, start, value, status):
         beat = m.Beat(voice)
@@ -235,7 +233,7 @@ def build_gp5(path: Path):
     gp.write(song, str(path))
 
 
-def test_guitar_pro_tempo_strings_frets_and_capo(tmp_path):
+def test_guitar_pro_tempo_strings_and_frets(tmp_path):
     path = tmp_path / "tiny.gp5"
     build_gp5(path)
     tab = import_guitarpro(path, track=0, start_bar=1, end_bar=2)
@@ -243,8 +241,16 @@ def test_guitar_pro_tempo_strings_frets_and_capo(tmp_path):
     # beat 2 at 3.0 s.
     assert [(n.string, n.fret, n.midi) for n in tab.notes] == [(4, 3, 62), (5, 0, 64)]
     assert [n.onset for n in tab.notes] == [pytest.approx(0.5), pytest.approx(3.0)]
-    assert tab.capo == 2
+    assert tab.capo == 0
     assert tab.tuning == ["E2", "A2", "D3", "G3", "B3", "E4"]
+
+
+def test_guitar_pro_a_capo_is_refused(tmp_path):
+    # Guitar Pro frets count from the capo; v1 refuses rather than guess.
+    path = tmp_path / "capo.gp5"
+    build_gp5(path, capo=2)
+    with pytest.raises(TabImportError, match="capo"):
+        import_guitarpro(path, track=0, start_bar=1, end_bar=2)
 
 
 def repeat_bar(number, direction="forward"):

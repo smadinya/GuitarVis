@@ -214,6 +214,7 @@ def import_musicxml(
             if details is not None:
                 tuning = _xml_tuning(details)
                 capo = int(_text(details.find("capo"), "0"))
+                _require_no_capo(path, capo)
         # (position in divisions, bpm) segments for this measure
         segments: list[tuple[float, float | None]] = [(0.0, tempo)]
         events: list[tuple[str, float, Any]] = []
@@ -335,6 +336,16 @@ def _require_standard(path: Path, tuning: list[str]) -> None:
         )
 
 
+def _require_no_capo(path: Path, capo: int) -> None:
+    # Spec 016 v1 is standard tuning only. Guitar Pro counts frets from the
+    # capo, so taking them from the nut would put every pitch off by the capo;
+    # rather than guess either convention, v1 refuses a capo'd tab.
+    if capo != 0:
+        raise TabImportError(
+            f"{path.name}: capo {capo}; v1 imports tabs without a capo only"
+        )
+
+
 def _check_repeats(path: Path, repeats: int, allow: bool) -> None:
     if repeats and not allow:
         raise TabImportError(
@@ -381,7 +392,7 @@ def import_guitarpro(
 
     Onsets are seconds from the start of `start_bar`. Needs the `real` extra.
     Tempo changes are the song tempo plus every tempo mix-table change on any
-    track; a Guitar Pro capo is the track's offset.
+    track. A capo (the track's offset) is refused.
     """
     import guitarpro  # lazy: an optional extra
 
@@ -414,6 +425,7 @@ def import_guitarpro(
     strings = sorted(t.strings, key=lambda s: s.number, reverse=True)  # low first
     tuning = [_midi_name(s.value) for s in strings]
     _require_standard(path, tuning)
+    _require_no_capo(path, int(t.offset))
     repeats = 0
     for h in headers[start_bar - 1 : end_bar]:
         repeats += int(bool(h.isRepeatOpen)) + int(h.repeatClose > 0)
@@ -453,7 +465,7 @@ def import_guitarpro(
         notes=notes,
         chords=[],
         tuning=tuning,
-        capo=int(t.offset),
+        capo=0,
         repeats=repeats,
         tempo_map_note=_note(max(len(tempos) - 1, 0), repeats),
     )
