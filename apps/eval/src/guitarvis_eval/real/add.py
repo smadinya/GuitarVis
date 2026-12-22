@@ -17,8 +17,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from guitarvis_eval.download import md5_of
 from guitarvis_eval.real.annotation import AnnotationError, read_annotation
 from guitarvis_eval.real.data import cut_window
+from guitarvis_eval.real.jamsimport import JamsImport, JamsImportError, import_jams
 from guitarvis_eval.real.manifest import (
     ManifestError,
     check_cell,
@@ -82,6 +84,7 @@ def _build_parser() -> argparse.ArgumentParser:
     truth = p.add_mutually_exclusive_group(required=True)
     truth.add_argument("--tab", type=Path)
     truth.add_argument("--annotation", type=Path)
+    truth.add_argument("--jams", type=Path, help="an EGSet12-style JAMS file")
     p.add_argument("--bars", type=int, nargs=2, metavar=("FIRST", "LAST"),
                    help="bars to import from --tab (1-based, inclusive)")  # fmt: skip
     p.add_argument("--track", type=int, default=0, help="Guitar Pro track index")
@@ -93,7 +96,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cell", required=True)
     p.add_argument("--window", type=float, nargs=2, required=True,
                    metavar=("START", "END"))  # fmt: skip
-    p.add_argument("--tier", choices=("own", "local"), required=True)
+    p.add_argument("--tier", choices=("own", "local", "open"), required=True)
+    p.add_argument("--url", help="open only: where the source audio is fetched")
+    p.add_argument("--md5", help="open only: MD5 of the source file given by --audio")
+    p.add_argument("--license", help="open only")
+    p.add_argument("--attribution", help="open only")
+    p.add_argument("--origin", help="open only: where the truth came from")
     p.add_argument("--split", choices=("dev", "heldout"), required=True)
     p.add_argument("--pair", default=None, help="id of the solo excerpt it pairs with")
     p.add_argument("--title", default=None, help="local only: kept in local/index.json")
@@ -103,7 +111,11 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _annotation_json(args: argparse.Namespace) -> dict[str, Any]:
+def _annotation_json(
+    args: argparse.Namespace, jams: JamsImport | None = None
+) -> dict[str, Any]:
+    if jams is not None:
+        return jams.annotation
     if args.annotation is not None:
         try:
             data = json.loads(args.annotation.read_text())
@@ -133,6 +145,35 @@ def _annotation_json(args: argparse.Namespace) -> dict[str, Any]:
     return to_annotation_json(tab, window_start=args.tab_start)
 
 
+_OPEN_FLAGS = ("url", "md5", "license", "attribution", "origin")
+
+
+def _check_open(args: argparse.Namespace) -> JamsImport | None:
+    """The open-only flags, the source's MD5 and the JAMS truth, before any write."""
+    given = [k for k in _OPEN_FLAGS if getattr(args, k) is not None]
+    if args.tier != "open":
+        if given:
+            raise AddError(f"--{given[0]} is only for --tier open")
+        return None
+    missing = [k for k in _OPEN_FLAGS if not getattr(args, k)]
+    if missing:
+        raise AddError(f"--tier open needs --{missing[0]}")
+    try:
+        actual = md5_of(args.audio)
+    except OSError as error:
+        raise AddError("cannot read the source audio") from error
+    if actual != args.md5.lower():
+        raise AddError(
+            f"{args.id}: the source's MD5 {actual[:8]} is not the stated {args.md5[:8]}"
+        )
+    if args.jams is None:
+        return None
+    try:
+        return import_jams(args.jams)
+    except JamsImportError as error:
+        raise AddError(f"{args.id}: {error}") from error
+
+
 def _add(args: argparse.Namespace) -> None:
     # Every check that needs no file comes before anything is read or written.
     _check_identifiers(args)
@@ -149,6 +190,7 @@ def _add(args: argparse.Namespace) -> None:
     if end <= start:
         raise AddError("the window must end after it starts")
     local = args.tier == "local"
+    jams = _check_open(args)
 
     row: dict[str, Any] = {"id": args.id, "song": args.song}
     if args.pair is not None:
@@ -156,6 +198,16 @@ def _add(args: argparse.Namespace) -> None:
     row.update(tier=args.tier, split=args.split, cell=cell)
     if not local:
         row["window"] = {"start": start, "end": end}
+    if args.tier == "open":
+        row["audio"] = {
+            "url": args.url, "md5": args.md5,
+            "license": args.license, "attribution": args.attribution,
+        }  # fmt: skip
+        row["truth"] = {
+            "origin": args.origin, "source": "url", "tempo_map_note": None,
+            "clipped": jams.clipped if jams else 0,
+            "dropped": jams.dropped if jams else 0,
+        }  # fmt: skip
 
     try:
         existing: list[dict[str, Any]] = json.loads(manifest.read_text())
@@ -178,7 +230,7 @@ def _add(args: argparse.Namespace) -> None:
             raise AddError(str(error)) from error
 
         annotation = stage / f"{args.id}.json"
-        annotation.write_text(json.dumps(_annotation_json(args), indent=2) + "\n")
+        annotation.write_text(json.dumps(_annotation_json(args, jams), indent=2) + "\n")
         try:
             read_annotation(
                 annotation, excerpt_id=args.id,

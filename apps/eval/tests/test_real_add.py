@@ -1,8 +1,11 @@
 """`make real-add`: own and local takes. Audio is a generated wav."""
 
+import hashlib
 import json
 from pathlib import Path
 
+import pytest
+from guitarset_fixture import write_jams
 from guitarvis_eval.real import add
 from real_fixtures import (
     CELL,
@@ -302,3 +305,66 @@ def test_add_local_never_echoes_an_id_that_is_not_opaque(tmp_path, capsys):
     out = capsys.readouterr()
     assert "Secret" not in out.out + out.err
     assert not (tmp_path / "real").exists()
+
+
+# --- open tier, JAMS truth -------------------------------------------------
+
+
+def run_open(tmp_path: Path, *extra: str, md5: str | None = None, id="E1"):
+    src = tmp_path / "source.wav"
+    if not src.exists():
+        write_wav(src, 6.0)
+    notes = [(0.5, 0.5, 52, 1), (5.95, 0.2, 40, 0), (6.1, 0.1, 40, 0)]
+    jams = write_jams(tmp_path, "j", duration=6.0, notes=notes)
+    digest = md5 or hashlib.md5(src.read_bytes()).hexdigest()
+    return add.main([
+        "--id", id, "--song", "S1", "--audio", str(src), "--jams", str(jams),
+        "--cell", CELL, "--window", "0", "6", "--tier", "open", "--split", "dev",
+        "--url", "https://example.org/x.wav", "--md5", digest,
+        "--license", "CC BY 4.0", "--attribution", "A. Author",
+        "--origin", "EGSet12 JAMS",
+        "--real-dir", str(tmp_path / "real"),
+        "--committed-dir", str(tmp_path / "committed"), *extra,
+    ])  # fmt: skip
+
+
+@needs_ffmpeg
+def test_open_add_writes_annotation_audio_and_an_open_row(tmp_path):
+    committed = make_committed(tmp_path)
+    assert run_open(tmp_path) == 0
+    assert (committed / "annotations" / "E1.json").is_file()
+    assert abs(duration(tmp_path / "real" / "audio" / "E1.wav") - 6.0) < 0.05
+    (row,) = json.loads((committed / "manifest.json").read_text())
+    assert row["tier"] == "open"
+    assert row["audio"]["license"] == "CC BY 4.0"
+    assert row["audio"]["attribution"] == "A. Author"
+    assert row["audio"]["url"] == "https://example.org/x.wav"
+    assert row["truth"] == {
+        "origin": "EGSet12 JAMS", "source": "url", "tempo_map_note": None,
+        "clipped": 1, "dropped": 1,
+    }  # fmt: skip
+
+
+@needs_ffmpeg
+def test_open_add_refuses_a_wrong_md5_and_writes_nothing(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    before = (committed / "manifest.json").read_text()
+    assert run_open(tmp_path, md5="0" * 32) == 1
+    err = capsys.readouterr().err
+    assert "E1" in err and "0" * 9 not in err
+    assert (committed / "manifest.json").read_text() == before
+    assert files(committed) == {"manifest.json"}
+    assert not (tmp_path / "real").exists() or not files(tmp_path / "real")
+
+
+def test_jams_with_tab_is_refused(tmp_path):
+    with pytest.raises(SystemExit):
+        add.main(["--id", "E1", "--song", "S1", "--audio", "a", "--jams", "j",
+                  "--tab", "t", "--cell", CELL, "--window", "0", "6",
+                  "--tier", "open", "--split", "dev"])  # fmt: skip
+
+
+def test_open_fields_are_required_for_open_and_rejected_elsewhere(tmp_path, capsys):
+    make_committed(tmp_path)
+    assert run(tmp_path, tier="open") == 1  # no --url etc.
+    assert run(tmp_path, "--url", "https://example.org/x") == 1  # own + --url

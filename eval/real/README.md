@@ -41,9 +41,11 @@ too.
 anything is written. Flags:
 
 - `--id`, `--song`, `--audio SOURCE`, `--cell instrument=..,tone=..,source=..,capture=..`,
-  `--tier own|local`, `--split dev|heldout`, `--window START END` (all required).
+  `--tier open|own|local`, `--split dev|heldout`, `--window START END` (all required).
   `--pair ID` names the solo excerpt a full mix pairs with.
-- Truth, one of `--annotation FILE.json`, or `--tab FILE` (Guitar Pro or
+- Truth, one of `--annotation FILE.json`, `--jams FILE.jams` (EGSet12: fret
+  is derived from the MIDI value and string; notes past the file's duration are
+  dropped or clipped and counted in the row's `truth`), or `--tab FILE` (Guitar Pro or
   MusicXML) with `--bars FIRST LAST`. For Guitar Pro, `--track N` picks the
   track.
 - `--tab-start SECONDS` is **required with `--tab`**. It is on the tab's own
@@ -51,6 +53,11 @@ anything is written. Flags:
   recording. They are different clocks; do not copy one into the other.
 - Repeats, tied-in notes and non-standard parts are refused. `--allow-repeats`
   lets repeats through.
+- `--tier open` also needs `--url`, `--md5`, `--license`, `--attribution` and
+  `--origin` (and they are refused on other tiers). `--audio` is the
+  downloaded source file: its MD5 must equal `--md5` or nothing is written.
+  The window is cut into `audio/<id>.wav`; for an EGSet12 excerpt use the whole
+  file, `--window 0 DURATION`.
 - `--title T` (local only) goes to `local/index.json`.
 
 ```
