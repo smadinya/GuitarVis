@@ -32,7 +32,8 @@
         "drift_s": -0.1513,
         "passed": true,
         "threshold": 0.65
-      }
+      },
+      "spot_checked": true
     }
   },
   {
@@ -68,7 +69,8 @@
         "drift_s": -0.9681,
         "passed": true,
         "threshold": 0.65
-      }
+      },
+      "spot_checked": true
     }
   },
   {
@@ -104,7 +106,8 @@
         "drift_s": -0.0244,
         "passed": true,
         "threshold": 0.65
-      }
+      },
+      "spot_checked": true
     }
   },
   {
@@ -214,7 +217,8 @@
         "drift_s": -2.1677,
         "passed": true,
         "threshold": 0.65
-      }
+      },
+      "spot_checked": true
     }
   },
   {
