@@ -123,12 +123,18 @@ def placed(
     onset: float, midi: int, string: int, duration: float = 0.5, confidence: float = 0.9
 ) -> TabNote:
     return TabNote(
-        onset=onset, duration=duration, midi=midi, string=string,
-        fret=midi - (40, 45, 50, 55, 59, 64)[string], confidence=confidence,
+        onset=onset,
+        duration=duration,
+        midi=midi,
+        string=string,
+        fret=midi - (40, 45, 50, 55, 59, 64)[string],
+        confidence=confidence,
     )
 
 
-def classes(t: list[TruthNote], e: list[TabNote], pairs: list[tuple[int, int]]) -> list[str]:
+def classes(
+    t: list[TruthNote], e: list[TabNote], pairs: list[tuple[int, int]]
+) -> list[str]:
     return sorted(r.cls for r in classify(t, e, pairs))
 
 
@@ -137,7 +143,17 @@ def test_matched_note_on_the_right_string_is_correct() -> None:
 
 
 def test_matched_note_on_another_string_is_wrong_string() -> None:
-    assert classes([truth(0, 64, 5)], [placed(0, 64, 4, )], [(0, 0)]) == ["wrong_string"]
+    assert classes(
+        [truth(0, 64, 5)],
+        [
+            placed(
+                0,
+                64,
+                4,
+            )
+        ],
+        [(0, 0)],
+    ) == ["wrong_string"]
 
 
 def test_late_onset_beyond_tolerance_is_timing_not_missed_and_extra() -> None:
@@ -205,7 +221,13 @@ TIMING_REACH_SEC = 0.25
 # Octaves, plus a fifth and an octave-and-a-fifth: the usual harmonic confusions.
 OCTAVE_LIKE = frozenset({12, 7, 19})
 CLASSES = (
-    "correct", "wrong_string", "timing", "octave", "pitch", "missed", "extra",
+    "correct",
+    "wrong_string",
+    "timing",
+    "octave",
+    "pitch",
+    "missed",
+    "extra",
 )
 
 
@@ -373,7 +395,8 @@ def parts(
     paired = [r for r in records if r.cls in ("correct", "wrong_string")]
     correct = sum(r.cls == "correct" for r in paired)
     within = sum(
-        abs(r.offset_error) <= max(OFFSET_FLOOR_SEC, OFFSET_RATIO * truth[r.truth].duration)
+        abs(r.offset_error)
+        <= max(OFFSET_FLOOR_SEC, OFFSET_RATIO * truth[r.truth].duration)
         for r in paired
     )
     return {
@@ -518,7 +541,9 @@ def ece(outcomes: Sequence[tuple[float, bool]], *, bands: int = 10) -> float | N
     for band in range(bands):
         low, high = band / bands, (band + 1) / bands
         members = [
-            (c, ok) for c, ok in outcomes if low <= c < high or (band == bands - 1 and c == 1.0)
+            (c, ok)
+            for c, ok in outcomes
+            if low <= c < high or (band == bands - 1 and c == 1.0)
         ]
         if members:
             confidence = sum(c for c, _ in members) / len(members)
