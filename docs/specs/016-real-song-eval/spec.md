@@ -208,7 +208,8 @@ as `dataset.py`:
 
 - `string` is 0 for the lowest string, as in `tabdoc.Note`.
 - Tuning is standard in v1, because the mapper assumes it; the loader refuses
-  anything else. `fret` is from the nut, so `capo` is informational.
+  anything else. `fret` is from the nut. A capo is refused in v1: Guitar Pro stores frets
+  relative to the capo, so importing one would shift every note. Revisit in a new spec.
 - Chord labels use the same vocabulary the GuitarSet reader already maps.
 - The loader verifies `pitch_of(string, fret, tuning) == midi` for every note,
   and that notes lie in the window.
