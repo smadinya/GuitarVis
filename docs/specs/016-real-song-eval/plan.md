@@ -432,3 +432,89 @@ sets its own split.
   `.github/pull_request_template.md` with the **Spec:** line, and comment on
   #41, #42 and #43 with the file name. Note in #42 that this set, in every
   split, is excluded from fine-tuning data.
+
+---
+
+## Addendum (2026-12-22): dataset-backed `open` excerpts
+
+The scouts found no song-level `open` candidates (no recording with a free
+licence and a same-performance importable tab) except in research datasets
+with their own string-level truth. The owner approved EGSet12 first, then
+Guitar-TECHS, as the `open` tier. Both are single-player, so their excerpts
+are not independent samples: the split is by `song`, and the results must say
+so. Non-commercial datasets (GOAT, SynthTab, IDMT) stay out. Synthetic mixes
+are out of scope (the spec lists SDR as a non-goal) and would need a new spec.
+
+This closes the plan gap noted in the ledger: `real-add` only handled `own`
+and `local`, so `open` rows were to be merged by hand. Task 11 gives it an
+`open` tier.
+
+### Task 11: EGSet12 truth and the `open` tier of `real-add`
+
+**Files:**
+- Create: `apps/eval/src/guitarvis_eval/real/jamsimport.py`
+- Modify: `apps/eval/src/guitarvis_eval/real/add.py` (`--tier open`),
+  `eval/real/README.md`
+- Test: `apps/eval/tests/test_real_jamsimport.py`, extend
+  `apps/eval/tests/test_real_add.py`
+
+**Interfaces:**
+- Consumes: `guitarvis_eval.dataset.read_jams(path) -> Excerpt` (six
+  `note_midi` annotations, `data_source` = string index 0 = low E, onsets in
+  seconds from the start of the audio; `Excerpt.duration` from
+  `file_metadata.duration`); `real.annotation.read_annotation`;
+  `real.manifest` rules; `real.add` helpers.
+- Produces:
+  `@dataclass(frozen=True) class JamsImport: annotation: dict; clipped: int; dropped: int`;
+  `import_jams(path: Path) -> JamsImport`. The annotation dict is exactly
+  what `read_annotation` accepts: standard tuning names, `capo: 0`, notes with
+  `onset`, `duration`, `midi`, `string`, `fret` where
+  `fret = midi - parse_pitch(tuning[string])`, empty `chords`. A note that
+  starts at or after `duration` is dropped; one that ends after `duration` is
+  clipped to it; both counts are returned. A fret outside 0–24 or a string
+  outside 0–5 raises `JamsImportError`. `add.py` gains `--tier open` with
+  `--url`, `--md5`, `--license`, `--attribution`, `--jams PATH` (a third truth
+  source next to `--tab` and `--annotation`, mutually exclusive with them), and
+  `--origin TEXT`. For `open`, `--audio` is the downloaded source file: its MD5
+  must equal `--md5` (refuse otherwise, nothing written), it is cut to
+  `--window` as for `own`, and the manifest row is the spec's open row with
+  `audio {url, md5, license, attribution}` and `truth {origin, source: url,
+  tempo_map_note: null, clipped, dropped}`. The id/song/cell rules from the
+  final fix wave apply unchanged.
+
+- [ ] **Step 1: Failing tests** for `import_jams` on a tiny JAMS written in
+  the test (reuse `tests/guitarset_fixture.py`'s writer if it fits): fret
+  derived from midi and string (string 1, midi 52 → fret 7); a note past
+  `duration` dropped, one overrunning it clipped, counts returned; fret 30
+  raises; the output round-trips through `read_annotation`. Tests for
+  `real-add --tier open --jams`: MD5 mismatch refuses and writes nothing; a
+  good run writes the annotation, the cut audio and an `open` row with licence
+  and attribution; `--jams` with `--tab` is refused.
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Implement** `import_jams` (reuse `read_jams`, do not re-parse
+  JAMS) and the `open` tier.
+- [ ] **Step 4: Run** `uv run pytest apps/eval -q`, `make lint`,
+  `make typecheck`. Expected: PASS.
+- [ ] **Step 5:** README: document `--tier open` and `--jams`. Commit
+  `feat(eval): import JAMS truth and add open-tier excerpts`.
+
+### Task 12: Guitar-TECHS truth (per-string MIDI)
+
+Written after the data is inspected. Guitar-TECHS (Zenodo 14963133, CC BY
+4.0) holds per-string multitrack MIDI from a Fishman Triple Play pickup:
+track = string. Its `P3_music.zip` has 12 solo electric excerpts from one
+player, with DI, mic'd-amp and two room-mic recordings (one head-mounted, one
+5 ft in front). Known risks to settle by inspection: capo use in some
+excerpts (importers refuse a capo), up to 100 ms label/signal misalignment
+(the alignment gate decides), no chord labels, clean or distorted unknown.
+The task adds `real/midiimport.py` (`import_midi(path) -> ...`) and its tests
+once the layout is known; it reuses `real-add --tier open`.
+
+### Task 13: Build the open set
+
+Controller-run (like Task 9), per cell, with the briefs: assign ids and
+songs, add each EGSet12 excerpt with `real-add --tier open --jams`, then
+Guitar-TECHS excerpts, run `make real-data` and `make real-check`, drop
+failures, review, record the gaps. The held-out split is by song, about a
+third; because every EGSet12 song has the same player, the results file's
+notes must say the open tier is single-player.
