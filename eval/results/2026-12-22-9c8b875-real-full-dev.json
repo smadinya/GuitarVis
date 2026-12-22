@@ -1,0 +1,896 @@
+{
+  "date": "2026-12-22",
+  "commit": "9c8b875",
+  "dirty": false,
+  "mode": "full",
+  "split": "dev",
+  "mapper_costs": {
+    "move_weight": 1.0,
+    "span_weight": 0.5,
+    "height_weight": 0.0,
+    "open_reach": 4,
+    "open_weight": 0.2,
+    "ring_weight": 2.0,
+    "ring_tolerance": 0.1,
+    "gap_weight": 0.6,
+    "max_fret": 20,
+    "max_span": 4,
+    "hand_window": 4,
+    "beam": 50
+  },
+  "summary": {
+    "all": {
+      "excerpts": 4,
+      "string": {
+        "correct": 247,
+        "total": 444,
+        "rate": 0.5563063063063063
+      },
+      "overlaps": {
+        "count": 0,
+        "notes": 550,
+        "per_1000": 0.0
+      },
+      "strumming": {
+        "held_string": {
+          "correct": 247,
+          "total": 444,
+          "rate": 0.5563063063063063
+        },
+        "switches": {
+          "before": 1,
+          "after": 1,
+          "repeated": 87
+        },
+        "drawn_pitch": {
+          "strums": 59,
+          "own_f1": 0.7122642893829334,
+          "drawn_f1": 0.7003008291143885
+        },
+        "chord_changes": {
+          "correct": 0,
+          "total": 0,
+          "rate": null
+        },
+        "strummed": {
+          "seconds": 30.04265986394558,
+          "total": 120.691,
+          "share": 0.24892212231190047
+        }
+      },
+      "note": {
+        "matched": 444,
+        "truth": 582,
+        "estimated": 552,
+        "precision": 0.8043478260869565,
+        "recall": 0.7628865979381443,
+        "f1": 0.783068783068783
+      },
+      "chord": {
+        "correct": 45,
+        "total": 1207,
+        "rate": 0.037282518641259324
+      },
+      "precision_by_confidence": {
+        "0.0": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.1": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.2": {
+          "estimated": 1,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.3": {
+          "estimated": 9,
+          "matched": 5,
+          "precision": 0.5555555555555556
+        },
+        "0.4": {
+          "estimated": 75,
+          "matched": 52,
+          "precision": 0.6933333333333334
+        },
+        "0.5": {
+          "estimated": 162,
+          "matched": 132,
+          "precision": 0.8148148148148148
+        },
+        "0.6": {
+          "estimated": 172,
+          "matched": 146,
+          "precision": 0.8488372093023255
+        },
+        "0.7": {
+          "estimated": 124,
+          "matched": 102,
+          "precision": 0.8225806451612904
+        },
+        "0.8": {
+          "estimated": 9,
+          "matched": 7,
+          "precision": 0.7777777777777778
+        },
+        "0.9": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        }
+      },
+      "chord_precision_by_confidence": {
+        "0.0": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.1": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.2": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.3": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.4": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.5": {
+          "estimated": 166,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.6": {
+          "estimated": 262,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.7": {
+          "estimated": 394,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.8": {
+          "estimated": 299,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.9": {
+          "estimated": 41,
+          "matched": 0,
+          "precision": 0.0
+        }
+      }
+    },
+    "electric/clean/solo/studio": {
+      "excerpts": 4,
+      "string": {
+        "correct": 247,
+        "total": 444,
+        "rate": 0.5563063063063063
+      },
+      "overlaps": {
+        "count": 0,
+        "notes": 550,
+        "per_1000": 0.0
+      },
+      "strumming": {
+        "held_string": {
+          "correct": 247,
+          "total": 444,
+          "rate": 0.5563063063063063
+        },
+        "switches": {
+          "before": 1,
+          "after": 1,
+          "repeated": 87
+        },
+        "drawn_pitch": {
+          "strums": 59,
+          "own_f1": 0.7122642893829334,
+          "drawn_f1": 0.7003008291143885
+        },
+        "chord_changes": {
+          "correct": 0,
+          "total": 0,
+          "rate": null
+        },
+        "strummed": {
+          "seconds": 30.04265986394558,
+          "total": 120.691,
+          "share": 0.24892212231190047
+        }
+      },
+      "note": {
+        "matched": 444,
+        "truth": 582,
+        "estimated": 552,
+        "precision": 0.8043478260869565,
+        "recall": 0.7628865979381443,
+        "f1": 0.783068783068783
+      },
+      "chord": {
+        "correct": 45,
+        "total": 1207,
+        "rate": 0.037282518641259324
+      },
+      "precision_by_confidence": {
+        "0.0": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.1": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.2": {
+          "estimated": 1,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.3": {
+          "estimated": 9,
+          "matched": 5,
+          "precision": 0.5555555555555556
+        },
+        "0.4": {
+          "estimated": 75,
+          "matched": 52,
+          "precision": 0.6933333333333334
+        },
+        "0.5": {
+          "estimated": 162,
+          "matched": 132,
+          "precision": 0.8148148148148148
+        },
+        "0.6": {
+          "estimated": 172,
+          "matched": 146,
+          "precision": 0.8488372093023255
+        },
+        "0.7": {
+          "estimated": 124,
+          "matched": 102,
+          "precision": 0.8225806451612904
+        },
+        "0.8": {
+          "estimated": 9,
+          "matched": 7,
+          "precision": 0.7777777777777778
+        },
+        "0.9": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        }
+      },
+      "chord_precision_by_confidence": {
+        "0.0": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.1": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.2": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.3": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.4": {
+          "estimated": 0,
+          "matched": 0,
+          "precision": null
+        },
+        "0.5": {
+          "estimated": 166,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.6": {
+          "estimated": 262,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.7": {
+          "estimated": 394,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.8": {
+          "estimated": 299,
+          "matched": 0,
+          "precision": 0.0
+        },
+        "0.9": {
+          "estimated": 41,
+          "matched": 0,
+          "precision": 0.0
+        }
+      }
+    }
+  },
+  "excerpts": [
+    {
+      "id": "O1",
+      "name": "O1",
+      "style": "electric/clean/solo/studio",
+      "excerpts": 1,
+      "string": {
+        "correct": 45,
+        "total": 90,
+        "rate": 0.5
+      },
+      "overlaps": {
+        "count": 0,
+        "notes": 102,
+        "per_1000": 0.0
+      },
+      "strumming": {
+        "held_string": {
+          "correct": 45,
+          "total": 90,
+          "rate": 0.5
+        },
+        "switches": {
+          "before": 0,
+          "after": 0,
+          "repeated": 1
+        },
+        "drawn_pitch": {
+          "strums": 6,
+          "own_f1": 0.8928571428571429,
+          "drawn_f1": 0.8928571428571429
+        },
+        "chord_changes": {
+          "correct": 0,
+          "total": 0,
+          "rate": null
+        },
+        "strummed": {
+          "seconds": 5.261887528344673,
+          "total": 29.997,
+          "share": 0.17541379232405482
+        }
+      },
+      "note": {
+        "matched": 90,
+        "truth": 92,
+        "estimated": 103,
+        "precision": 0.8737864077669902,
+        "recall": 0.9782608695652174,
+        "f1": 0.9230769230769231
+      },
+      "chord": {
+        "correct": 34,
+        "total": 300,
+        "rate": 0.11333333333333333
+      },
+      "tier": "open"
+    },
+    {
+      "id": "O3",
+      "name": "O3",
+      "style": "electric/clean/solo/studio",
+      "excerpts": 1,
+      "string": {
+        "correct": 76,
+        "total": 119,
+        "rate": 0.6386554621848739
+      },
+      "overlaps": {
+        "count": 0,
+        "notes": 122,
+        "per_1000": 0.0
+      },
+      "strumming": {
+        "held_string": {
+          "correct": 76,
+          "total": 119,
+          "rate": 0.6386554621848739
+        },
+        "switches": {
+          "before": 1,
+          "after": 1,
+          "repeated": 18
+        },
+        "drawn_pitch": {
+          "strums": 11,
+          "own_f1": 0.9253246753246753,
+          "drawn_f1": 0.9545454545454546
+        },
+        "chord_changes": {
+          "correct": 0,
+          "total": 0,
+          "rate": null
+        },
+        "strummed": {
+          "seconds": 6.319679365079366,
+          "total": 30.545,
+          "share": 0.2068973437577137
+        }
+      },
+      "note": {
+        "matched": 119,
+        "truth": 170,
+        "estimated": 123,
+        "precision": 0.967479674796748,
+        "recall": 0.7,
+        "f1": 0.8122866894197952
+      },
+      "chord": {
+        "correct": 6,
+        "total": 305,
+        "rate": 0.019672131147540985
+      },
+      "tier": "open"
+    },
+    {
+      "id": "O4",
+      "name": "O4",
+      "style": "electric/clean/solo/studio",
+      "excerpts": 1,
+      "string": {
+        "correct": 126,
+        "total": 172,
+        "rate": 0.7325581395348837
+      },
+      "overlaps": {
+        "count": 0,
+        "notes": 177,
+        "per_1000": 0.0
+      },
+      "strumming": {
+        "held_string": {
+          "correct": 126,
+          "total": 172,
+          "rate": 0.7325581395348837
+        },
+        "switches": {
+          "before": 0,
+          "after": 0,
+          "repeated": 25
+        },
+        "drawn_pitch": {
+          "strums": 19,
+          "own_f1": 0.8204146730462519,
+          "drawn_f1": 0.8944178628389156
+        },
+        "chord_changes": {
+          "correct": 0,
+          "total": 0,
+          "rate": null
+        },
+        "strummed": {
+          "seconds": 8.946102040816326,
+          "total": 30.857,
+          "share": 0.2899213157732873
+        }
+      },
+      "note": {
+        "matched": 172,
+        "truth": 242,
+        "estimated": 177,
+        "precision": 0.9717514124293786,
+        "recall": 0.7107438016528925,
+        "f1": 0.8210023866348448
+      },
+      "chord": {
+        "correct": 1,
+        "total": 309,
+        "rate": 0.003236245954692557
+      },
+      "tier": "open"
+    },
+    {
+      "id": "O7",
+      "name": "O7",
+      "style": "electric/clean/solo/studio",
+      "excerpts": 1,
+      "string": {
+        "correct": 0,
+        "total": 63,
+        "rate": 0.0
+      },
+      "overlaps": {
+        "count": 0,
+        "notes": 149,
+        "per_1000": 0.0
+      },
+      "strumming": {
+        "held_string": {
+          "correct": 0,
+          "total": 63,
+          "rate": 0.0
+        },
+        "switches": {
+          "before": 0,
+          "after": 0,
+          "repeated": 43
+        },
+        "drawn_pitch": {
+          "strums": 23,
+          "own_f1": 0.4739130434782609,
+          "drawn_f1": 0.3681159420289855
+        },
+        "chord_changes": {
+          "correct": 0,
+          "total": 0,
+          "rate": null
+        },
+        "strummed": {
+          "seconds": 9.514990929705215,
+          "total": 29.292,
+          "share": 0.3248324091801589
+        }
+      },
+      "note": {
+        "matched": 63,
+        "truth": 78,
+        "estimated": 149,
+        "precision": 0.4228187919463087,
+        "recall": 0.8076923076923077,
+        "f1": 0.5550660792951542
+      },
+      "chord": {
+        "correct": 4,
+        "total": 293,
+        "rate": 0.013651877133105802
+      },
+      "tier": "open"
+    }
+  ],
+  "dataset": "real",
+  "tiers": {
+    "open": {
+      "all": {
+        "excerpts": 4,
+        "string": {
+          "correct": 247,
+          "total": 444,
+          "rate": 0.5563063063063063
+        },
+        "overlaps": {
+          "count": 0,
+          "notes": 550,
+          "per_1000": 0.0
+        },
+        "strumming": {
+          "held_string": {
+            "correct": 247,
+            "total": 444,
+            "rate": 0.5563063063063063
+          },
+          "switches": {
+            "before": 1,
+            "after": 1,
+            "repeated": 87
+          },
+          "drawn_pitch": {
+            "strums": 59,
+            "own_f1": 0.7122642893829334,
+            "drawn_f1": 0.7003008291143885
+          },
+          "chord_changes": {
+            "correct": 0,
+            "total": 0,
+            "rate": null
+          },
+          "strummed": {
+            "seconds": 30.04265986394558,
+            "total": 120.691,
+            "share": 0.24892212231190047
+          }
+        },
+        "note": {
+          "matched": 444,
+          "truth": 582,
+          "estimated": 552,
+          "precision": 0.8043478260869565,
+          "recall": 0.7628865979381443,
+          "f1": 0.783068783068783
+        },
+        "chord": {
+          "correct": 45,
+          "total": 1207,
+          "rate": 0.037282518641259324
+        },
+        "precision_by_confidence": {
+          "0.0": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.1": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.2": {
+            "estimated": 1,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.3": {
+            "estimated": 9,
+            "matched": 5,
+            "precision": 0.5555555555555556
+          },
+          "0.4": {
+            "estimated": 75,
+            "matched": 52,
+            "precision": 0.6933333333333334
+          },
+          "0.5": {
+            "estimated": 162,
+            "matched": 132,
+            "precision": 0.8148148148148148
+          },
+          "0.6": {
+            "estimated": 172,
+            "matched": 146,
+            "precision": 0.8488372093023255
+          },
+          "0.7": {
+            "estimated": 124,
+            "matched": 102,
+            "precision": 0.8225806451612904
+          },
+          "0.8": {
+            "estimated": 9,
+            "matched": 7,
+            "precision": 0.7777777777777778
+          },
+          "0.9": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          }
+        },
+        "chord_precision_by_confidence": {
+          "0.0": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.1": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.2": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.3": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.4": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.5": {
+            "estimated": 166,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.6": {
+            "estimated": 262,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.7": {
+            "estimated": 394,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.8": {
+            "estimated": 299,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.9": {
+            "estimated": 41,
+            "matched": 0,
+            "precision": 0.0
+          }
+        }
+      },
+      "electric/clean/solo/studio": {
+        "excerpts": 4,
+        "string": {
+          "correct": 247,
+          "total": 444,
+          "rate": 0.5563063063063063
+        },
+        "overlaps": {
+          "count": 0,
+          "notes": 550,
+          "per_1000": 0.0
+        },
+        "strumming": {
+          "held_string": {
+            "correct": 247,
+            "total": 444,
+            "rate": 0.5563063063063063
+          },
+          "switches": {
+            "before": 1,
+            "after": 1,
+            "repeated": 87
+          },
+          "drawn_pitch": {
+            "strums": 59,
+            "own_f1": 0.7122642893829334,
+            "drawn_f1": 0.7003008291143885
+          },
+          "chord_changes": {
+            "correct": 0,
+            "total": 0,
+            "rate": null
+          },
+          "strummed": {
+            "seconds": 30.04265986394558,
+            "total": 120.691,
+            "share": 0.24892212231190047
+          }
+        },
+        "note": {
+          "matched": 444,
+          "truth": 582,
+          "estimated": 552,
+          "precision": 0.8043478260869565,
+          "recall": 0.7628865979381443,
+          "f1": 0.783068783068783
+        },
+        "chord": {
+          "correct": 45,
+          "total": 1207,
+          "rate": 0.037282518641259324
+        },
+        "precision_by_confidence": {
+          "0.0": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.1": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.2": {
+            "estimated": 1,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.3": {
+            "estimated": 9,
+            "matched": 5,
+            "precision": 0.5555555555555556
+          },
+          "0.4": {
+            "estimated": 75,
+            "matched": 52,
+            "precision": 0.6933333333333334
+          },
+          "0.5": {
+            "estimated": 162,
+            "matched": 132,
+            "precision": 0.8148148148148148
+          },
+          "0.6": {
+            "estimated": 172,
+            "matched": 146,
+            "precision": 0.8488372093023255
+          },
+          "0.7": {
+            "estimated": 124,
+            "matched": 102,
+            "precision": 0.8225806451612904
+          },
+          "0.8": {
+            "estimated": 9,
+            "matched": 7,
+            "precision": 0.7777777777777778
+          },
+          "0.9": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          }
+        },
+        "chord_precision_by_confidence": {
+          "0.0": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.1": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.2": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.3": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.4": {
+            "estimated": 0,
+            "matched": 0,
+            "precision": null
+          },
+          "0.5": {
+            "estimated": 166,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.6": {
+            "estimated": 262,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.7": {
+            "estimated": 394,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.8": {
+            "estimated": 299,
+            "matched": 0,
+            "precision": 0.0
+          },
+          "0.9": {
+            "estimated": 41,
+            "matched": 0,
+            "precision": 0.0
+          }
+        }
+      }
+    }
+  },
+  "separation_gaps": [],
+  "skipped": [],
+  "transcription_settings": {
+    "onset_threshold": 0.5,
+    "frame_threshold": 0.4,
+    "minimum_note_length_ms": 93.0,
+    "melodia_trick": false,
+    "ghost_ratio": 0.8,
+    "ghost_alone_only": true
+  }
+}
