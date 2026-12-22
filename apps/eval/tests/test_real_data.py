@@ -3,8 +3,10 @@
 import json
 from pathlib import Path
 
+import pytest
 from guitarvis_eval.download import md5_of
 from guitarvis_eval.real import data
+from guitarvis_eval.real.manifest import audio_path, load_manifest
 from real_fixtures import cell, duration, make_committed, needs_ffmpeg, write_wav
 
 
@@ -71,3 +73,38 @@ def test_data_refuses_a_source_shorter_than_the_window(tmp_path, capsys):
     assert run(tmp_path) == 1
     assert "O1" in capsys.readouterr().err
     assert not (tmp_path / "real" / "audio" / "O1.wav").exists()
+
+
+@needs_ffmpeg
+def test_data_recuts_when_only_partial_files_are_left(tmp_path):
+    src = tmp_path / "remote" / "a.wav"
+    write_wav(src, 8.0)
+    make_committed(tmp_path, [open_row(src.as_uri(), md5_of(src))])
+    audio = tmp_path / "real" / "audio"
+    audio.mkdir(parents=True)
+    (audio / "O1.part.wav").write_bytes(b"stale")
+    (audio / ".O1.wav.part").write_bytes(b"stale")
+    assert run(tmp_path) == 0
+    assert abs(duration(audio / "O1.wav") - 3.0) < 0.05
+
+
+def test_an_interrupted_cut_leaves_nothing_the_runner_would_pick_up(
+    tmp_path, monkeypatch
+):
+    out = tmp_path / "real" / "audio" / "O1.wav"
+
+    def interrupted(argv, **kwargs):
+        Path(argv[-1]).write_bytes(b"half a file")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(data.subprocess, "run", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        data.cut_window(tmp_path / "source.wav", 0.0, 1.0, out)
+    row = load_manifest_rows(tmp_path)[0]
+    assert not audio_path(row, tmp_path / "real").is_file()
+    assert list(out.parent.iterdir()) == []
+
+
+def load_manifest_rows(tmp_path: Path):
+    committed = make_committed(tmp_path, [open_row("file:///x.wav", "ab")])
+    return load_manifest(committed / "manifest.json")

@@ -1,6 +1,7 @@
 """The real-song manifest: tiers, the split, and what a local row may carry."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ from guitarvis_eval.real.manifest import (
     ManifestError,
     annotation_path,
     audio_path,
+    checked_root,
     load_manifest,
     real_dir,
     rows_for,
@@ -157,3 +159,76 @@ def test_real_dir_honours_the_environment(tmp_path, monkeypatch):
     assert real_dir() == tmp_path
     monkeypatch.delenv("GUITARVIS_REAL_DIR")
     assert real_dir() == Path.home() / ".cache" / "guitarvis" / "real"
+
+
+@pytest.mark.parametrize("key", ["id", "song", "pair"])
+@pytest.mark.parametrize(
+    "value", ["Artist - SECRET Title", "o1", "O1*", "ABC1", "O1234"]
+)
+def test_ids_songs_and_pairs_must_be_opaque_on_every_tier(tmp_path, key, value):
+    for make in (open_row, local_row):
+        row = make()
+        row[key] = value
+        with pytest.raises(ManifestError) as caught:
+            load(tmp_path, [row])
+        message = str(caught.value)
+        assert value not in message and "SECRET" not in message
+        assert key in message and "[A-Z]{1,2}" in message
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [("instrument", "bass"), ("tone", "crunch"), ("source", "stem"),
+     ("capture", "direct_in")],
+)  # fmt: skip
+def test_cell_values_come_from_the_grid(tmp_path, key, value):
+    row = open_row()
+    row["cell"][key] = value
+    with pytest.raises(ManifestError, match=f"cell.{key}") as caught:
+        load(tmp_path, [row])
+    assert value not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "window",
+    [{"start": float("nan"), "end": 5.0}, {"start": 0.0, "end": float("inf")},
+     {"start": True, "end": 5.0}],
+)  # fmt: skip
+def test_a_window_must_be_finite_numbers(tmp_path, window):
+    row = open_row(window=window)
+    with pytest.raises(ManifestError, match="window"):
+        load(tmp_path, [row])
+
+
+def test_audio_path_ignores_partial_cuts(tmp_path):
+    rows = load(tmp_path, [open_row("O01")])
+    (tmp_path / "audio").mkdir()
+    (tmp_path / "audio" / "O01.part.wav").write_bytes(b"")
+    (tmp_path / "audio" / ".O01.wav.part").write_bytes(b"")
+    assert audio_path(rows[0], tmp_path) == tmp_path / "audio" / "O01.wav"
+    assert not audio_path(rows[0], tmp_path).exists()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_a_root_inside_the_repo_needs_its_local_directory_ignored(tmp_path):
+    from guitarvis_eval.real import manifest
+
+    repo = manifest.REPO_ROOT
+    # outside the repository: fine
+    assert checked_root(tmp_path / "real") == tmp_path / "real"
+    # inside, and eval/real/local/ is git-ignored: fine
+    assert checked_root(repo / "eval" / "real") == repo / "eval" / "real"
+    # inside, and nothing ignores <root>/local/: refused
+    with pytest.raises(ManifestError, match="ignored") as caught:
+        checked_root(repo / "realdata")
+    assert "realdata" not in str(caught.value)
+
+
+def test_a_root_inside_a_fake_repo_without_git_is_refused(tmp_path, monkeypatch):
+    from guitarvis_eval.real import manifest
+
+    monkeypatch.setattr(manifest, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(manifest.shutil, "which", lambda name: None)
+    with pytest.raises(ManifestError):
+        checked_root(tmp_path / "eval" / "real")
+    assert checked_root(tmp_path.parent / "elsewhere") == tmp_path.parent / "elsewhere"

@@ -20,7 +20,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from guitarvis_eval.download import CHUNK, ChecksumMismatch, md5_of
-from guitarvis_eval.real.manifest import ManifestError, Row, load_manifest, real_dir
+from guitarvis_eval.real.manifest import (
+    ManifestError,
+    Row,
+    load_manifest,
+    resolve_root,
+)
 from guitarvis_eval.real.run import COMMITTED_DIR
 
 
@@ -28,31 +33,33 @@ def cut_window(source: Path, start: float, end: float, out: Path) -> None:
     """Cut [start, end) of `source` into the mono wav `out` with ffmpeg.
 
     Raises OSError if ffmpeg is missing or fails. Its output is not echoed: a
-    local file's name could be in it.
+    local file's name could be in it. The cut is made in `.<name>.part`, which
+    `audio_path` never returns, and removed if anything goes wrong.
     """
     out.parent.mkdir(parents=True, exist_ok=True)
-    partial = out.with_name(f"{out.stem}.part{out.suffix}")
+    partial = out.with_name(f".{out.name}.part")
     argv = [
         "ffmpeg", "-y", "-loglevel", "error",
         "-ss", str(start), "-to", str(end),
-        "-i", str(source), "-ac", "1", str(partial),
+        "-i", str(source), "-ac", "1", "-f", "wav", str(partial),
     ]  # fmt: skip
     try:
-        done = subprocess.run(argv, capture_output=True, check=False)
-    except FileNotFoundError as error:
-        raise OSError("ffmpeg is not installed") from error
-    if done.returncode != 0 or not partial.is_file():
+        try:
+            done = subprocess.run(argv, capture_output=True, check=False)
+        except FileNotFoundError as error:
+            raise OSError("ffmpeg is not installed") from error
+        if done.returncode != 0 or not partial.is_file():
+            raise OSError(f"ffmpeg could not cut the window (exit {done.returncode})")
+        try:
+            with wave.open(str(partial), "rb") as produced:
+                got = produced.getnframes() / produced.getframerate()
+        except (wave.Error, EOFError, ZeroDivisionError):
+            got = 0.0
+        if got < (end - start) - 0.1:
+            raise OSError("the source is shorter than the window")
+        partial.replace(out)
+    finally:
         partial.unlink(missing_ok=True)
-        raise OSError(f"ffmpeg could not cut the window (exit {done.returncode})")
-    try:
-        with wave.open(str(partial), "rb") as produced:
-            got = produced.getnframes() / produced.getframerate()
-    except (wave.Error, EOFError, ZeroDivisionError):
-        got = 0.0
-    if got < (end - start) - 0.1:
-        partial.unlink(missing_ok=True)
-        raise OSError("the source is shorter than the window")
-    partial.replace(out)
 
 
 def _fetch_source(row: Row, root: Path) -> Path:
@@ -90,8 +97,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    root: Path = args.real_dir or real_dir()
     try:
+        root = resolve_root(args.real_dir)
         rows = load_manifest(args.committed_dir / "manifest.json")
     except ManifestError as error:
         print(f"error: {error}", file=sys.stderr)
@@ -100,7 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     missing: list[str] = []
     for row in rows:
         target = root / "audio" / f"{row.id}.wav"
-        if target.is_file() or any((root / "audio").glob(f"{row.id}.*")):
+        if target.is_file():
             continue
         if row.tier != "open":
             missing.append(row.id)

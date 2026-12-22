@@ -83,3 +83,33 @@ def test_refuses_nonstandard_tuning(tmp_path):
 
 def test_accepts_no_chords(tmp_path):
     assert read(write_annotation(tmp_path, chords=[])).chords == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"onset": float("nan")}, {"duration": float("nan")}, {"onset": float("-inf")},
+     {"onset": True}, {"duration": True}],
+)  # fmt: skip
+def test_refuses_non_finite_or_boolean_seconds(tmp_path, bad):
+    with pytest.raises(AnnotationError, match="R01"):
+        read(write_annotation(tmp_path, notes=[note(**bad)]))
+
+
+def test_an_offset_shifts_every_time_before_the_window_check(tmp_path):
+    path = write_annotation(
+        tmp_path,
+        notes=[note(onset=1.0)],
+        chords=[{"start": 1.0, "end": 2.0, "label": "E:min"}],
+    )
+    shifted = read_annotation(
+        path, excerpt_id="R01", cell_label="c", duration=60.0, offset=0.3
+    )
+    assert shifted.notes[0].onset == pytest.approx(1.3)
+    assert (shifted.chords[0].start, shifted.chords[0].end) == pytest.approx((1.3, 2.3))
+    # the shifted note, not the stored one, must lie in the window
+    with pytest.raises(AnnotationError, match="R01"):
+        read_annotation(path, excerpt_id="R01", cell_label="c", duration=1.6,
+                        offset=0.3)  # fmt: skip
+    with pytest.raises(AnnotationError, match="R01"):
+        read_annotation(path, excerpt_id="R01", cell_label="c", duration=60.0,
+                        offset=-1.5)  # fmt: skip

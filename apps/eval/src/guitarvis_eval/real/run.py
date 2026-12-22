@@ -5,8 +5,10 @@ the ML stack: stages arrive by injection.
 """
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from guitarvis_core.contracts import (
     FretboardMapper,
@@ -17,7 +19,7 @@ from guitarvis_core.contracts import (
 
 from guitarvis_eval.baseline import LowestFretMapper
 from guitarvis_eval.dataset import Excerpt
-from guitarvis_eval.real.annotation import read_annotation
+from guitarvis_eval.real.annotation import AnnotationError, read_annotation
 from guitarvis_eval.real.manifest import (
     Row,
     annotation_path,
@@ -74,6 +76,33 @@ def window_length(row: Row, root: Path, annotation: Path) -> float:
     return _local_window(root, row) or _last_note_end(annotation)
 
 
+def _alignment(row: Row, root: Path) -> dict[str, Any] | None:
+    """The row's `make real-check` result: the committed `truth.alignment`,
+    or `<root>/local/alignment.json` for a `local` row. None if absent or
+    unreadable."""
+    if row.tier == "local":
+        try:
+            found = json.loads((root / "local" / "alignment.json").read_text())
+            found = found.get(row.id) if isinstance(found, dict) else None
+        except (OSError, ValueError):
+            return None
+    else:
+        found = (row.truth or {}).get("alignment")
+    return found if isinstance(found, dict) else None
+
+
+def passed_offset(row: Row, root: Path) -> float | None:
+    """The offset to add to the row's truth times, or None when the row has
+    not passed the alignment gate (missing, failed, or a malformed offset)."""
+    alignment = _alignment(row, root)
+    if alignment is None or alignment.get("passed") is not True:
+        return None
+    offset = alignment.get("offset_s")
+    if isinstance(offset, bool) or not isinstance(offset, int | float):
+        return None
+    return float(offset) if math.isfinite(offset) else None
+
+
 def load_items(
     split: str,
     *,
@@ -82,29 +111,63 @@ def load_items(
     full: bool,
 ) -> tuple[list[Item], list[str]]:
     """(items to score, ids skipped). In full mode a missing `local` audio file
-    skips its row; a missing `open` or `own` one is an error, raised before
-    any transcription."""
+    skips its row; a missing `open` or `own` one is an error, and so is a row
+    that has not passed `make real-check`, both raised before any
+    transcription.
+
+    Full mode adds the gate's recorded `offset_s` to the row's truth times
+    (align.py: the offset is what to add to the annotation to meet the audio)
+    before the annotation is checked against the window. Oracle mode scores
+    the annotation against itself, with no audio, so it ignores alignment
+    entirely: no offset is applied and no gate is required.
+
+    An AnnotationError on a `local` row names only its id and the error type:
+    its message would quote onsets, pitches and frets of a commercial song."""
     rows = rows_for(load_manifest(committed / "manifest.json"), split)  # type: ignore[arg-type]
     items: list[Item] = []
     skipped: list[str] = []
     missing: list[str] = []
+    unaligned: list[str] = []
     for row in rows:
         audio = audio_path(row, root)
-        if full and not audio.is_file():
-            (skipped if row.tier == "local" else missing).append(row.id)
-            continue
+        offset = 0.0
+        if full:
+            if not audio.is_file():
+                (skipped if row.tier == "local" else missing).append(row.id)
+                continue
+            passed = passed_offset(row, root)
+            if passed is None:
+                unaligned.append(row.id)
+                continue
+            offset = passed
         path = annotation_path(
             row, committed / "annotations", root / "local" / "annotations"
         )
         duration = window_length(row, root, path)
-        excerpt = read_annotation(
-            path, excerpt_id=row.id, cell_label=cell_label(row), duration=duration
-        )
+        try:
+            excerpt = read_annotation(
+                path,
+                excerpt_id=row.id,
+                cell_label=cell_label(row),
+                duration=duration,
+                offset=offset,
+            )
+        except AnnotationError as error:
+            if row.tier != "local":
+                raise
+            raise AnnotationError(
+                f"{row.id}: annotation refused ({type(error).__name__})"
+            ) from None
         items.append(Item(row, excerpt, audio))
     if missing:
         raise RealSetError(
             f"{len(missing)} audio file(s) missing: {', '.join(missing)}. "
             f"Expected under {root / 'audio'}."
+        )
+    if unaligned:
+        raise RealSetError(
+            f"{len(unaligned)} row(s) have not passed `make real-check`: "
+            f"{', '.join(unaligned)}. Full mode scores aligned rows only."
         )
     return items, skipped
 

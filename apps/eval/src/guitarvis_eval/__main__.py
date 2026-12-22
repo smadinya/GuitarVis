@@ -29,7 +29,7 @@ from guitarvis_eval.dataset import (
     read_jams,
 )
 from guitarvis_eval.real.annotation import AnnotationError
-from guitarvis_eval.real.manifest import ManifestError, real_dir
+from guitarvis_eval.real.manifest import ManifestError, resolve_root
 from guitarvis_eval.real.results import group_by_tier, redact, separation_gaps
 from guitarvis_eval.real.run import (
     COMMITTED_DIR,
@@ -189,10 +189,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _main_real(args: argparse.Namespace) -> int:
-    root = args.data_dir or real_dir()
     mapper = ViterbiFretboardMapper()
     mode = "full" if args.full else "oracle"
     try:
+        root = resolve_root(args.data_dir)
         items, skipped = load_items(
             args.split, root=root, committed=args.committed_dir, full=args.full
         )

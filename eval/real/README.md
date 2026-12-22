@@ -56,7 +56,7 @@ anything is written. Flags:
 ```
 make real-add ARGS="--id O3 --song S2 --audio take.wav --tab song.gp5 \
   --bars 5 8 --tab-start 0.0 --window 12.0 28.0 --tier own --split dev \
-  --cell instrument=electric,tone=clean,source=solo,capture=di"
+  --cell instrument=electric,tone=clean,source=solo,capture=studio"
 ```
 
 To supply `local` audio, add it with `--tier local`: it cuts the window into

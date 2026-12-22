@@ -32,9 +32,15 @@ def cell(source):
     }
 
 
-def build(tmp_path: Path, *, audio: tuple[str, ...] = ()):
+def passed(offset=0.0, ok=True):
+    return {"score": 0.9 if ok else 0.1, "offset_s": offset, "drift_s": 0.0,
+            "passed": ok, "threshold": 0.65}  # fmt: skip
+
+
+def build(tmp_path: Path, *, audio: tuple[str, ...] = (), aligned: bool = True):
     """O1 (open, solo), O2 (open, full mix, paired to O1), L1 (local, full mix).
-    Returns (committed dir, real root)."""
+    Every row has passed the alignment gate with offset 0 unless `aligned` is
+    False. Returns (committed dir, real root)."""
     committed, root = tmp_path / "committed", tmp_path / "real"
     (committed / "annotations").mkdir(parents=True)
     (root / "local" / "annotations").mkdir(parents=True)
@@ -52,6 +58,11 @@ def build(tmp_path: Path, *, audio: tuple[str, ...] = ()):
         {"id": "D1", "song": "S3", "tier": "own", "split": "dev",
          "cell": cell("solo"), "window": window},
     ]  # fmt: skip
+    if aligned:
+        for row in rows:
+            if row["tier"] != "local":
+                row["truth"] = {"alignment": passed()}
+        (root / "local" / "alignment.json").write_text(json.dumps({"L1": passed()}))
     (committed / "manifest.json").write_text(json.dumps(rows))
     truth = json.dumps(
         {
@@ -300,3 +311,84 @@ def test_an_empty_manifest_loads_and_scoring_it_fails_clearly(tmp_path, capsys):
     )  # fmt: skip
     assert code == 1
     assert "no heldout excerpts to score" in capsys.readouterr().err
+
+
+def set_alignment(committed: Path, rid: str, alignment) -> None:
+    path = committed / "manifest.json"
+    rows = json.loads(path.read_text())
+    for row in rows:
+        if row["id"] == rid:
+            row["truth"] = {"alignment": alignment} if alignment else {}
+    path.write_text(json.dumps(rows))
+
+
+def onsets_of(items):
+    return {i.row.id: [n.onset for n in i.excerpt.notes] for i in items}
+
+
+def test_full_mode_adds_the_recorded_offset_to_the_truth(tmp_path):
+    # align.py: offset_s is what to add to the annotation's times to meet the
+    # audio. Truth onsets are 1.0 s.
+    committed, root = build(tmp_path, audio=("O1", "O2", "L1"))
+    set_alignment(committed, "O1", passed(offset=0.3))
+    set_alignment(committed, "O2", passed(offset=-0.25))
+    (root / "local" / "alignment.json").write_text(json.dumps({"L1": passed(0.5)}))
+    items, _ = load_items("heldout", root=root, committed=committed, full=True)
+    got = onsets_of(items)
+    assert got["O1"] == [pytest.approx(1.3)]
+    assert got["O2"] == [pytest.approx(0.75)]
+    assert got["L1"] == [pytest.approx(1.5)]  # from local/alignment.json
+
+
+def test_oracle_mode_ignores_alignment(tmp_path):
+    committed, root = build(tmp_path)
+    set_alignment(committed, "O1", passed(offset=0.3))
+    set_alignment(committed, "O2", None)
+    items, _ = load_items("heldout", root=root, committed=committed, full=False)
+    assert onsets_of(items)["O1"] == [1.0]
+    assert {i.row.id for i in items} == {"O1", "O2", "L1"}
+
+
+def test_full_mode_refuses_rows_that_did_not_pass_the_gate(tmp_path, capsys):
+    committed, root = build(tmp_path, audio=("O1", "O2", "L1"))
+    set_alignment(committed, "O1", None)
+    (root / "local" / "alignment.json").write_text(json.dumps({"L1": passed(ok=False)}))
+    with pytest.raises(RealSetError, match="O1, L1") as caught:
+        load_items("heldout", root=root, committed=committed, full=True)
+    assert "O2" not in str(caught.value)
+    set_alignment(committed, "O2", passed(ok=False))
+    with pytest.raises(RealSetError, match="O1, O2, L1"):
+        load_items("heldout", root=root, committed=committed, full=True)
+    code = main(
+        ["--dataset", "real", "--full", "--data-dir", str(root),
+         "--committed-dir", str(committed), "--out", str(tmp_path / "out")]
+    )  # fmt: skip
+    assert code == 1
+    assert "real-check" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_local_row_without_local_alignment_is_refused_in_full_mode(tmp_path):
+    committed, root = build(tmp_path, audio=("O1", "O2", "L1"))
+    (root / "local" / "alignment.json").unlink()
+    with pytest.raises(RealSetError, match="L1"):
+        load_items("heldout", root=root, committed=committed, full=True)
+
+
+def test_a_local_annotation_error_prints_no_annotation_content(tmp_path, capsys):
+    committed, root = build(tmp_path)
+    (root / "local" / "annotations" / "L1.json").write_text(json.dumps({
+        "tuning": STANDARD,
+        "notes": [{"onset": 7.25, "duration": 0.625, "midi": 40, "string": 0,
+                   "fret": 17}],
+    }))  # fmt: skip
+    code = main(
+        ["--dataset", "real", "--data-dir", str(root),
+         "--committed-dir", str(committed), "--out", str(tmp_path / "out")]
+    )  # fmt: skip
+    out = capsys.readouterr()
+    assert code == 1
+    assert "L1: annotation refused (AnnotationError)" in out.err
+    for text in (out.out, out.err):
+        for number in ("7.25", "0.625", "17", "40", "10.0", "E2", "MIDI"):
+            assert number not in text

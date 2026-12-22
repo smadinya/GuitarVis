@@ -143,3 +143,68 @@ def test_the_makefile_keeps_it_out_of_check(target):
         line for line in makefile.splitlines() if line.startswith("check:")
     )
     assert target not in check_line
+
+
+def test_an_erroring_row_loses_its_stale_alignment(tmp_path, monkeypatch):
+    committed, root = build(tmp_path)
+    stub(monkeypatch, {"O1": 0.9, "D1": 0.8, "L1": 0.95})
+    assert run(committed, root) == 0
+    (root / "audio" / "D1.wav").unlink()
+    (root / "audio" / "O1.wav").unlink()
+    (root / "audio" / "L1.wav").unlink()
+    assert run(committed, root) == 1
+    rows = {r["id"]: r for r in json.loads((committed / "manifest.json").read_text())}
+    assert rows["O1"]["truth"] == {"source": "a tab"}
+    assert "truth" not in rows["D1"]
+    assert json.loads((root / "local" / "alignment.json").read_text()) == {}
+
+
+def test_a_failing_row_never_keeps_passed_true(tmp_path, monkeypatch):
+    committed, root = build(tmp_path)
+    stub(monkeypatch, {"O1": 0.9, "D1": 0.8, "L1": 0.95})
+    assert run(committed, root) == 0
+    stub(monkeypatch, {"O1": 0.1, "D1": 0.1, "L1": 0.1})
+    assert run(committed, root) == 1
+    rows = {r["id"]: r for r in json.loads((committed / "manifest.json").read_text())}
+    assert rows["O1"]["truth"]["alignment"]["passed"] is False
+    assert rows["D1"]["truth"]["alignment"]["passed"] is False
+    local = json.loads((root / "local" / "alignment.json").read_text())
+    assert local["L1"]["passed"] is False
+
+
+def test_the_manifest_is_written_atomically(tmp_path, monkeypatch):
+    committed, root = build(tmp_path)
+    before = (committed / "manifest.json").read_text()
+    stub(monkeypatch, {"O1": 0.9, "D1": 0.8, "L1": 0.95})
+    original = Path.replace
+
+    def boom(self, target):
+        if Path(target).name == "manifest.json":
+            raise OSError("disk")
+        return original(self, target)
+
+    monkeypatch.setattr(Path, "replace", boom)
+    with pytest.raises(OSError):
+        run(committed, root)
+    assert (committed / "manifest.json").read_text() == before
+
+
+def test_a_local_annotation_failure_prints_only_id_and_type(
+    tmp_path, monkeypatch, capsys
+):
+    committed, root = build(tmp_path)
+    (root / "local" / "annotations" / "L1.json").write_text(json.dumps({
+        "tuning": STANDARD,
+        "notes": [{"onset": 7.25, "duration": 0.625, "midi": 40, "string": 0,
+                   "fret": 17}],
+    }))  # fmt: skip
+    stub(monkeypatch, {"O1": 0.9, "D1": 0.8})
+    assert run(committed, root) == 1
+    out = capsys.readouterr()
+    assert "L1: annotation refused (AnnotationError)" in out.err
+    for text in (out.out, out.err):
+        local = [line for line in text.splitlines() if "L1" in line]
+        for line in local:
+            for number in ("7.25", "0.625", "17", "MIDI", "E2"):
+                assert number not in line
+    assert "7.25" not in out.err and "MIDI" not in out.err

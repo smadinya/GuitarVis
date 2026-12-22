@@ -47,14 +47,14 @@ def files(root: Path) -> set[str]:
 
 @needs_ffmpeg
 def test_add_writes_annotation_and_row_for_an_own_take(tmp_path):
-    committed = make_committed(tmp_path, [{"id": "X", "song": "S0", "tier": "own",
+    committed = make_committed(tmp_path, [{"id": "X1", "song": "S0", "tier": "own",
         "split": "dev", "cell": cell(), "window": {"start": 0.0, "end": 3.0}}])  # fmt: skip  # noqa: E501
     assert run(tmp_path) == 0
     wav = tmp_path / "real" / "audio" / "T1.wav"
     assert abs(duration(wav) - 4.0) < 0.05  # the window, not the whole source
     assert (committed / "annotations" / "T1.json").is_file()
     rows = json.loads((committed / "manifest.json").read_text())
-    assert [r["id"] for r in rows] == ["X", "T1"]
+    assert [r["id"] for r in rows] == ["X1", "T1"]
     assert rows[1]["window"] == {"start": 1.0, "end": 5.0}
     assert rows[1]["tier"] == "own"
 
@@ -121,12 +121,12 @@ def test_add_validates_with_the_loader(tmp_path, capsys):
 @needs_ffmpeg
 def test_add_refuses_a_song_straddling_the_split(tmp_path):
     committed = make_committed(tmp_path)
-    assert run(tmp_path, id="A", split="dev") == 0
-    assert run(tmp_path, id="B", split="heldout") == 1
+    assert run(tmp_path, id="A1", split="dev") == 0
+    assert run(tmp_path, id="B1", split="heldout") == 1
     assert [r["id"] for r in json.loads((committed / "manifest.json").read_text())] == [
-        "A"
+        "A1"
     ]
-    assert not (tmp_path / "real" / "audio" / "B.wav").exists()
+    assert not (tmp_path / "real" / "audio" / "B1.wav").exists()
 
 
 def run_tab(tmp_path: Path, xml: Path, *extra: str, id="T1"):
@@ -159,10 +159,10 @@ def onsets(path: Path) -> list[float]:
 def test_add_tab_start_shifts_onsets_by_exactly_that_much(tmp_path):
     committed = make_committed(tmp_path)
     xml = tab_xml(tmp_path, repeat=False)
-    assert run_tab(tmp_path, xml, "--tab-start", "0", id="A") == 0
-    assert run_tab(tmp_path, xml, "--tab-start", "0.25", id="B") == 0
-    a = onsets(committed / "annotations" / "A.json")
-    b = onsets(committed / "annotations" / "B.json")
+    assert run_tab(tmp_path, xml, "--tab-start", "0", id="A1") == 0
+    assert run_tab(tmp_path, xml, "--tab-start", "0.25", id="B1") == 0
+    a = onsets(committed / "annotations" / "A1.json")
+    b = onsets(committed / "annotations" / "B1.json")
     assert abs(a[0] - 0.5) < 1e-6
     assert abs((a[0] - b[0]) - 0.25) < 1e-6
 
@@ -226,3 +226,79 @@ def test_add_refuses_a_source_shorter_than_the_window(tmp_path):
     assert run(tmp_path, window=("20", "24")) == 1  # source is 8 s
     assert not (tmp_path / "real").exists()
     assert json.loads((committed / "manifest.json").read_text()) == []
+
+
+def everything(root: Path) -> str:
+    return "".join(
+        p.read_text(errors="replace") for p in root.rglob("*") if p.is_file()
+    )
+
+
+def test_add_local_refuses_a_title_as_the_song_and_writes_nothing(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    title = "Artist - Some Commercial Title"
+    assert run(tmp_path, tier="local", id="L9", song=title) == 1
+    out = capsys.readouterr()
+    for text in (out.out, out.err):
+        assert "Commercial" not in text
+    assert "L9" in out.err
+    assert not (tmp_path / "real").exists()
+    assert json.loads((committed / "manifest.json").read_text()) == []
+    assert "Commercial" not in everything(tmp_path)
+
+
+def test_add_refuses_an_id_that_is_not_opaque(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    assert run(tmp_path, id="my-song") == 1
+    assert "[A-Z]{1,2}" in capsys.readouterr().err
+    assert not (tmp_path / "real").exists()
+    assert json.loads((committed / "manifest.json").read_text()) == []
+
+
+def test_add_refuses_a_cell_value_outside_the_grid(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    src = tmp_path / "src.wav"
+    write_wav(src, 8.0)
+    ann = tmp_path / "ann.json"
+    ann.write_text(json.dumps(annotation()))
+    code = add.main([
+        "--id", "T1", "--song", "S1", "--audio", str(src), "--annotation", str(ann),
+        "--cell", CELL.replace("capture=studio", "capture=di"),
+        "--window", "1", "5", "--tier", "own", "--split", "dev",
+        "--real-dir", str(tmp_path / "real"), "--committed-dir", str(committed),
+    ])  # fmt: skip
+    assert code == 1
+    assert "cell.capture" in capsys.readouterr().err
+    assert not (tmp_path / "real").exists()
+    assert json.loads((committed / "manifest.json").read_text()) == []
+
+
+def test_add_refuses_a_nan_window_and_keeps_the_manifest_valid_json(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    assert run(tmp_path, window=("nan", "5")) == 1
+    assert "window must be finite" in capsys.readouterr().err
+    text = (committed / "manifest.json").read_text()
+    assert "NaN" not in text and json.loads(text) == []
+    assert not (tmp_path / "real").exists()
+
+
+def test_add_refuses_a_real_dir_inside_the_repo_that_git_does_not_ignore(
+    tmp_path, capsys, monkeypatch
+):
+    from guitarvis_eval.real import manifest
+
+    monkeypatch.setattr(manifest, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(manifest.shutil, "which", lambda name: None)
+    committed = make_committed(tmp_path)
+    assert run(tmp_path) == 1
+    assert "ignored" in capsys.readouterr().err
+    assert not (tmp_path / "real").exists()
+    assert json.loads((committed / "manifest.json").read_text()) == []
+
+
+def test_add_local_never_echoes_an_id_that_is_not_opaque(tmp_path, capsys):
+    make_committed(tmp_path)
+    assert run(tmp_path, tier="local", id="Secret Title") == 1
+    out = capsys.readouterr()
+    assert "Secret" not in out.out + out.err
+    assert not (tmp_path / "real").exists()

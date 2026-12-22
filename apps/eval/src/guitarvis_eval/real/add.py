@@ -9,6 +9,7 @@ put in an error message: only its id.
 
 import argparse
 import json
+import math
 import shutil
 import sys
 import tempfile
@@ -18,7 +19,13 @@ from typing import Any
 
 from guitarvis_eval.real.annotation import AnnotationError, read_annotation
 from guitarvis_eval.real.data import cut_window
-from guitarvis_eval.real.manifest import ManifestError, load_manifest, real_dir
+from guitarvis_eval.real.manifest import (
+    ManifestError,
+    check_cell,
+    check_opaque,
+    load_manifest,
+    resolve_root,
+)
 from guitarvis_eval.real.run import COMMITTED_DIR, cell_label
 from guitarvis_eval.real.tabimport import (
     TabImportError,
@@ -44,7 +51,24 @@ def _parse_cell(text: str) -> dict[str, str]:
         ) from error
     if sorted(pairs) != sorted(_CELL_KEYS):
         raise AddError(f"--cell needs exactly the keys {', '.join(_CELL_KEYS)}")
-    return {key: pairs[key] for key in _CELL_KEYS}
+    cell = {key: pairs[key] for key in _CELL_KEYS}
+    try:
+        check_cell(cell)
+    except ManifestError as error:
+        raise AddError(f"--{error}") from None
+    return cell
+
+
+def _check_identifiers(args: argparse.Namespace) -> None:
+    """--id, --song and --pair are opaque on every tier. Never echoed."""
+    for key in ("id", "song", "pair"):
+        value = getattr(args, key)
+        if key == "pair" and value is None:
+            continue
+        try:
+            check_opaque(f"--{key}", value)
+        except ManifestError as error:
+            raise AddError(str(error)) from None
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -110,7 +134,15 @@ def _annotation_json(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _add(args: argparse.Namespace) -> None:
-    root: Path = args.real_dir or real_dir()
+    # Every check that needs no file comes before anything is read or written.
+    _check_identifiers(args)
+    cell = _parse_cell(args.cell)
+    if not all(math.isfinite(v) for v in args.window):
+        raise AddError("the window must be finite seconds")
+    try:
+        root = resolve_root(args.real_dir)
+    except ManifestError as error:
+        raise AddError(str(error)) from None
     committed: Path = args.committed_dir
     manifest = committed / "manifest.json"
     start, end = args.window
@@ -121,7 +153,7 @@ def _add(args: argparse.Namespace) -> None:
     row: dict[str, Any] = {"id": args.id, "song": args.song}
     if args.pair is not None:
         row["pair"] = args.pair
-    row.update(tier=args.tier, split=args.split, cell=_parse_cell(args.cell))
+    row.update(tier=args.tier, split=args.split, cell=cell)
     if not local:
         row["window"] = {"start": start, "end": end}
 
@@ -220,8 +252,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         _add(args)
     except Exception as error:
         if args.tier == "local":
-            # A message could quote a title, a path or a window.
-            print(f"error: {args.id}: not added ({type(error).__name__})",
+            # A message could quote a title, a path or a window, and an id
+            # that is not opaque could itself be a title.
+            try:
+                check_opaque("--id", args.id)
+                rid = args.id
+            except ManifestError:
+                rid = "(refused id)"
+            print(f"error: {rid}: not added ({type(error).__name__})",
                   file=sys.stderr)  # fmt: skip
         else:
             print(f"error: {error}", file=sys.stderr)

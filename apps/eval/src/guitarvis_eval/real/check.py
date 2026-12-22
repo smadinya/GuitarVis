@@ -5,8 +5,11 @@ Deliberately outside `make check`: it needs the audio and the ml extra.
 Every `open` and `own` row's result goes into its `truth.alignment` in the
 committed manifest. A `local` row's result goes to `<real dir>/local/
 alignment.json`, keyed by its opaque id, and nothing about it is written to
-anything committed. Failures are printed by id. The offset is recorded, not
-applied: annotations are not rewritten here.
+anything committed. Failures are printed by id; a `local` row's annotation
+failure prints only its id and the error type. The offset is recorded, not
+applied here: annotations are not rewritten, and the runner adds it in full
+mode. A row that cannot be aligned at all loses any earlier result, so a stale
+`passed: true` cannot outlive a broken row.
 
 Exit status: 0 when every row aligned and passed, 1 when any failed or could
 not be aligned, 2 when the set itself cannot be read.
@@ -26,7 +29,7 @@ from guitarvis_eval.real.manifest import (
     annotation_path,
     audio_path,
     load_manifest,
-    real_dir,
+    resolve_root,
 )
 from guitarvis_eval.real.run import COMMITTED_DIR, cell_label, window_length
 
@@ -64,19 +67,22 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    root: Path = args.real_dir or real_dir()
     committed: Path = args.committed_dir
     manifest = committed / "manifest.json"
     try:
+        root = resolve_root(args.real_dir)
         rows = load_manifest(manifest)
     except ManifestError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    committed_results: dict[str, dict[str, Any]] = {}
-    local_results: dict[str, dict[str, Any]] = {}
+    # None clears a row's earlier result.
+    committed_results: dict[str, dict[str, Any] | None] = {}
+    local_results: dict[str, dict[str, Any] | None] = {}
     failed: list[str] = []
     for row in rows:
+        target = local_results if row.tier == "local" else committed_results
+        target[row.id] = None
         audio = audio_path(row, root)
         if not audio.is_file():
             print(f"{row.id}: no audio under {root / 'audio'}", file=sys.stderr)
@@ -94,7 +100,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             result = align(excerpt.notes, audio)
         except AnnotationError as error:
-            print(f"{row.id}: {error}", file=sys.stderr)
+            if row.tier == "local":
+                # Its message quotes onsets, pitches and frets.
+                print(
+                    f"{row.id}: annotation refused ({type(error).__name__})",
+                    file=sys.stderr,
+                )
+            else:
+                print(f"{row.id}: {error}", file=sys.stderr)
             failed.append(row.id)
             continue
         except ModuleNotFoundError as error:
@@ -111,7 +124,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{row.id}: could not align ({reason})", file=sys.stderr)
             failed.append(row.id)
             continue
-        target = local_results if row.tier == "local" else committed_results
         target[row.id] = _record(result)
         verdict = "pass" if result.passed else "FAIL"
         print(
@@ -132,27 +144,51 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-def _write_committed(manifest: Path, results: dict[str, dict[str, Any]]) -> None:
+def _replace(path: Path, text: str) -> None:
+    """Write `text` to `path` through a temporary file, so a failed write
+    leaves the old file whole."""
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_text(text)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _write_committed(manifest: Path, results: dict[str, dict[str, Any] | None]) -> None:
     raw_rows = json.loads(manifest.read_text())
     for raw in raw_rows:
-        result = results.get(raw["id"])
-        if result is None or raw.get("tier") == "local":
+        if raw["id"] not in results or raw.get("tier") == "local":
             continue
+        result = results[raw["id"]]
         truth = raw.get("truth") or {}
-        truth["alignment"] = result
-        raw["truth"] = truth
-    manifest.write_text(json.dumps(raw_rows, indent=2, ensure_ascii=False) + "\n")
+        if result is None:
+            truth.pop("alignment", None)
+        else:
+            truth["alignment"] = result
+        if truth:
+            raw["truth"] = truth
+        else:
+            raw.pop("truth", None)
+    _replace(manifest, json.dumps(raw_rows, indent=2, ensure_ascii=False) + "\n")
 
 
-def _write_local(path: Path, results: dict[str, dict[str, Any]]) -> None:
+def _write_local(path: Path, results: dict[str, dict[str, Any] | None]) -> None:
     existing: dict[str, Any] = {}
     if path.is_file():
         try:
             existing = json.loads(path.read_text())
         except ValueError:
             existing = {}
-    existing.update(results)
-    path.write_text(json.dumps(existing, indent=2, sort_keys=True) + "\n")
+        if not isinstance(existing, dict):
+            existing = {}
+    for rid, result in results.items():
+        if result is None:
+            existing.pop(rid, None)
+        else:
+            existing[rid] = result
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _replace(path, json.dumps(existing, indent=2, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":
