@@ -39,9 +39,10 @@ def read_annotation(
 ) -> Excerpt:
     """Read `path` as an Excerpt. `duration` is the window length in seconds.
 
-    `offset` is added to every note and chord time before any is checked
-    against the window: the shifted times are the ones scored against the
-    audio, so they are the ones that must lie inside it.
+    `offset` is added to every note and chord time: the shifted times are the
+    ones scored against the audio. The raw notes must fit the window; after the
+    shift, a note whose onset leaves the window is dropped and one whose tail
+    passes the end is clipped to it.
     """
 
     def refuse(reason: str) -> AnnotationError:
@@ -63,25 +64,36 @@ def read_annotation(
     notes: list[TruthNote] = []
     try:
         for entry in raw_notes:
-            n = TruthNote(
-                onset=_seconds(entry["onset"]) + offset,
-                duration=_seconds(entry["duration"]),
-                midi=int(entry["midi"]),
-                string=int(entry["string"]),
-            )
+            onset = _seconds(entry["onset"])
+            length = _seconds(entry["duration"])
+            midi = int(entry["midi"])
+            string = int(entry["string"])
             fret = int(entry["fret"])
-            if n.onset < 0 or n.duration <= 0 or n.onset + n.duration > duration:
+            # The annotation itself must fit the window, offset or not.
+            if onset < 0 or length <= 0 or onset + length > duration:
                 raise refuse(
-                    f"note at {n.onset}s for {n.duration}s lies outside the "
+                    f"note at {onset}s for {length}s lies outside the "
                     f"0-{duration}s window"
                 )
-            produced = pitch_of(n.string, fret, tuning)
-            if produced != n.midi:
+            produced = pitch_of(string, fret, tuning)
+            if produced != midi:
                 raise refuse(
-                    f"string {n.string} fret {fret} makes MIDI {produced}, "
-                    f"not {n.midi} (note at {n.onset}s)"
+                    f"string {string} fret {fret} makes MIDI {produced}, "
+                    f"not {midi} (note at {onset}s)"
                 )
-            notes.append(n)
+            # The gate's offset may then push an edge note out: drop a note
+            # whose onset leaves the window, clip a tail that runs past the end.
+            shifted = onset + offset
+            if shifted < 0 or shifted >= duration:
+                continue
+            notes.append(
+                TruthNote(
+                    onset=shifted,
+                    duration=min(length, duration - shifted),
+                    midi=midi,
+                    string=string,
+                )
+            )
         chords = [
             TruthChord(
                 start=_seconds(c["start"]) + offset,
@@ -93,6 +105,8 @@ def read_annotation(
     except (KeyError, TypeError, ValueError, IndexError) as error:
         raise refuse(f"malformed entry: {error!r}") from error
 
+    if not notes:
+        raise refuse("annotation has no notes inside the window after the offset")
     notes.sort(key=lambda n: (n.onset, n.string))
     chords.sort(key=lambda c: (c.start, c.end))
     return Excerpt(

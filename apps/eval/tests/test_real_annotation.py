@@ -106,9 +106,10 @@ def test_an_offset_shifts_every_time_before_the_window_check(tmp_path):
     )
     assert shifted.notes[0].onset == pytest.approx(1.3)
     assert (shifted.chords[0].start, shifted.chords[0].end) == pytest.approx((1.3, 2.3))
-    # the shifted note, not the stored one, must lie in the window
+    # the shifted onset, not the stored one, decides: 1.3s is past a 1.3s window,
+    # so the only note is dropped and nothing is left
     with pytest.raises(AnnotationError, match="R01"):
-        read_annotation(path, excerpt_id="R01", cell_label="c", duration=1.6,
+        read_annotation(path, excerpt_id="R01", cell_label="c", duration=1.3,
                         offset=0.3)  # fmt: skip
     with pytest.raises(AnnotationError, match="R01"):
         read_annotation(path, excerpt_id="R01", cell_label="c", duration=60.0,
