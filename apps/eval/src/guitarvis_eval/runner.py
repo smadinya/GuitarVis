@@ -11,6 +11,7 @@ from pathlib import Path
 from guitarvis_core.contracts import (
     FretboardMapper,
     NoteEvent,
+    Separator,
     StructureAnalyzer,
     TabNote,
     Transcriber,
@@ -83,9 +84,11 @@ def score_full(
     transcriber: Transcriber,
     analyzer: StructureAnalyzer | None,
     mapper: FretboardMapper,
+    separator: Separator | None = None,
 ) -> ExcerptScore:
-    """Audio in. Separation is skipped — GuitarSet is already solo guitar —
-    so the recording is passed as both stem and mix.
+    """Audio in. Without a separator — GuitarSet is already solo guitar — the
+    recording is passed as both stem and mix. With one, the transcriber reads
+    the isolated stem and the analyzer gets (stem, mix), as in production.
 
     Note F1 scores the transcriber's own output, before the mapper drops
     anything, so it moves only when transcription does. String accuracy
@@ -98,13 +101,14 @@ def score_full(
     `chord_confidence` stay None. The sweep runs this way, because tuning
     stages 2 and 4 has no use for chords and the analyzer is slow.
     """
-    events = transcriber.transcribe(audio)
+    stem = separator.isolate(audio).stem_path if separator is not None else audio
+    events = transcriber.transcribe(stem)
     heard = match_notes(excerpt.notes, events)
     placed = mapper.assign(events, STANDARD_TUNING).notes
     pairs = match_notes(excerpt.notes, placed)
     # Holding changes no onset, pitch or index, so the pairs still stand.
     result = hold_shapes(placed, len(STANDARD_TUNING))
-    structure = analyzer.analyze(audio, audio) if analyzer is not None else None
+    structure = analyzer.analyze(stem, audio) if analyzer is not None else None
     return ExcerptScore(
         name=excerpt.name,
         style=excerpt.style,
