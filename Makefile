@@ -1,10 +1,11 @@
 # The command surface. CI runs `make check` and nothing else, so anything that
 # must not break belongs behind that target.
 #
-# `eval` and `sweep` are deliberately absent from `check`. Evaluation is
-# measured, never gated: a suite that fails because a model got two percent
-# worse on a Tuesday is a suite people learn to ignore. `smoke-url` is absent
-# too: it asks YouTube, whose answer changes by the day and by the address.
+# `eval`, `sweep` and `real-check` are deliberately absent from `check`.
+# Evaluation is measured, never gated: a suite that fails because a model got
+# two percent worse on a Tuesday is a suite people learn to ignore. `real-check`
+# also needs audio that CI does not have. `smoke-url` is absent too: it asks
+# YouTube, whose answer changes by the day and by the address.
 
 .DEFAULT_GOAL := help
 UV  := uv
@@ -23,7 +24,8 @@ NPM := npm --prefix web
 # enforces the lockfile on the Node side.
 UV_SYNC_FLAGS ?=
 
-# Extra arguments for `make eval` / `make eval-data` / `make sweep`, e.g.
+# Extra arguments for `make eval` / `make eval-data` / `make sweep` /
+# `make real-check`, e.g.
 # `make eval ARGS="--split dev"`.
 ARGS ?=
 
@@ -49,7 +51,7 @@ PY_SOURCES := packages/core/src packages/jobs/src packages/fetch/src \
               apps/api/tests apps/worker/tests apps/eval/tests
 
 .PHONY: help install lint format typecheck test test-py test-web \
-        schema schema-check check eval sweep eval-data smoke-url services migrate \
+        schema schema-check check eval sweep real-check eval-data smoke-url services migrate \
         api worker web clean
 
 # Spec 012's switch is off unless a deployment turns it on; `make api` and
@@ -130,6 +132,9 @@ eval: ## GuitarSet evaluation. Measured, never gated — not part of `check`.
 
 sweep: ## Tune MapperCosts and transcription settings on dev. Never gated.
 	$(UV) run python -m guitarvis_eval.sweep $(ARGS)
+
+real-check: ## Align the real set's annotations to their audio. Needs audio — not part of `check`.
+	$(UV) run python -m guitarvis_eval.real.check $(ARGS)
 
 eval-data: ## Download GuitarSet into ~/.cache (ARGS=--audio for full mode's audio)
 	$(UV) run python -m guitarvis_eval.download $(ARGS)

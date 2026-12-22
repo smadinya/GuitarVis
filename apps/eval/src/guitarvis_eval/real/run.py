@@ -66,6 +66,14 @@ def _last_note_end(path: Path) -> float:
         return 0.0  # read_annotation then refuses the file with its own message
 
 
+def window_length(row: Row, root: Path, annotation: Path) -> float:
+    """The excerpt's length: its window, the owner's index for a `local` row,
+    else the end of the annotation's last note."""
+    if row.window is not None:
+        return row.window[1] - row.window[0]
+    return _local_window(root, row) or _last_note_end(annotation)
+
+
 def load_items(
     split: str,
     *,
@@ -88,10 +96,7 @@ def load_items(
         path = annotation_path(
             row, committed / "annotations", root / "local" / "annotations"
         )
-        if row.window is not None:
-            duration = row.window[1] - row.window[0]
-        else:
-            duration = _local_window(root, row) or _last_note_end(path)
+        duration = window_length(row, root, path)
         excerpt = read_annotation(
             path, excerpt_id=row.id, cell_label=cell_label(row), duration=duration
         )
