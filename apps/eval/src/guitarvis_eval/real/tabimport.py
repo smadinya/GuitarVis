@@ -58,6 +58,7 @@ class ImportedTab:
     tuning: list[str]
     tempo_map_note: str
     capo: int = 0
+    repeats: int = 0  # repeat signs, endings and jumps in the selected bars
     extras: dict[str, Any] = field(default_factory=dict)
 
 
@@ -105,6 +106,10 @@ def _finish(
             if not tie_start:
                 del open_ties[key]
             continue
+        if tie_stop:
+            # Tied in from before the selected bars: its attack is outside
+            # them, so there is no onset to score here (as in import_guitarpro).
+            continue
         notes.append([onset, end, string, fret])
         if tie_start:
             open_ties[key] = len(notes) - 1
@@ -151,7 +156,12 @@ def _alter(el: ET.Element | None) -> str:
 
 
 def _xml_tuning(details: ET.Element | None) -> list[str]:
-    if details is None or not details.findall("staff-tuning"):
+    if details is None:
+        return list(STANDARD_TUNING)
+    if not details.findall("staff-tuning"):
+        lines = int(_text(details.find("staff-lines"), "6"))
+        if lines != len(STANDARD_TUNING):
+            raise TabImportError(f"a {lines}-string part is not a 6-string guitar")
         return list(STANDARD_TUNING)
     tunings = sorted(
         details.findall("staff-tuning"), key=lambda t: int(t.get("line", "0"))
@@ -167,7 +177,9 @@ def _xml_tuning(details: ET.Element | None) -> list[str]:
     return names
 
 
-def import_musicxml(path: Path, *, start_bar: int, end_bar: int) -> ImportedTab:
+def import_musicxml(
+    path: Path, *, start_bar: int, end_bar: int, allow_repeats: bool = False
+) -> ImportedTab:
     """Read bars `start_bar`..`end_bar` (1-based, inclusive) of a MusicXML tab.
 
     Onsets are seconds from the start of `start_bar`. The part must carry a
@@ -192,6 +204,7 @@ def import_musicxml(path: Path, *, start_bar: int, end_bar: int) -> ImportedTab:
     raw: list[tuple[float, float, int, int, int, bool, bool]] = []
     harmonies: list[tuple[float, str]] = []
     changes = 0
+    repeats = 0
 
     for number, measure in enumerate(part.findall("measure"), start=1):
         for attrs in measure.findall("attributes"):
@@ -248,6 +261,7 @@ def import_musicxml(path: Path, *, start_bar: int, end_bar: int) -> ImportedTab:
         if number == start_bar:
             region_start = measure_start
         if in_region:
+            repeats += _xml_repeats(measure)
             region_end = at(longest)
             for kind, p, payload in events:
                 if kind == "harmony":
@@ -294,15 +308,53 @@ def import_musicxml(path: Path, *, start_bar: int, end_bar: int) -> ImportedTab:
         for n in _finish(raw, tuning)
     ]
     chords = _chords(harmonies, region_start, region_end)
+    _require_standard(path, tuning)
+    _check_repeats(path, repeats, allow_repeats)
     return ImportedTab(
         notes=notes,
         chords=chords,
         tuning=tuning,
         capo=capo,
-        tempo_map_note=(
-            f"tempo from score ({changes} change(s)), no swing, repeats not unrolled"
-        ),
+        repeats=repeats,
+        tempo_map_note=_note(changes, repeats),
     )
+
+
+def _note(changes: int, repeats: int) -> str:
+    note = f"tempo from score ({changes} change(s)), no swing"
+    if repeats:
+        return f"{note}, {repeats} repeat sign(s) in selected bars, not unrolled"
+    return note
+
+
+def _require_standard(path: Path, tuning: list[str]) -> None:
+    if tuning != list(STANDARD_TUNING):
+        raise TabImportError(
+            f"{path.name}: tuning {tuning} is not 6-string standard "
+            f"{list(STANDARD_TUNING)}"
+        )
+
+
+def _check_repeats(path: Path, repeats: int, allow: bool) -> None:
+    if repeats and not allow:
+        raise TabImportError(
+            f"{path.name}: {repeats} repeat sign(s) in the selected bars; the "
+            "audio would play them again and the truth would drift. Pick bars "
+            "without repeats or pass allow_repeats=True"
+        )
+
+
+_JUMPS = ("dacapo", "dalsegno", "tocoda", "fine", "segno", "coda")
+
+
+def _xml_repeats(measure: ET.Element) -> int:
+    count = len(measure.findall("barline/repeat"))
+    count += sum(
+        1 for e in measure.findall("barline/ending") if e.get("type") == "start"
+    )
+    for sound in measure.iter("sound"):
+        count += sum(1 for j in _JUMPS if sound.get(j) is not None)
+    return count
 
 
 def _chords(
@@ -318,7 +370,12 @@ def _chords(
 
 
 def import_guitarpro(
-    path: Path, *, track: int, start_bar: int, end_bar: int
+    path: Path,
+    *,
+    track: int,
+    start_bar: int,
+    end_bar: int,
+    allow_repeats: bool = False,
 ) -> ImportedTab:
     """Read bars `start_bar`..`end_bar` (1-based, inclusive) of one GP track.
 
@@ -356,6 +413,13 @@ def import_guitarpro(
 
     strings = sorted(t.strings, key=lambda s: s.number, reverse=True)  # low first
     tuning = [_midi_name(s.value) for s in strings]
+    _require_standard(path, tuning)
+    repeats = 0
+    for h in headers[start_bar - 1 : end_bar]:
+        repeats += int(bool(h.isRepeatOpen)) + int(h.repeatClose > 0)
+        repeats += int(bool(h.repeatAlternative))
+        repeats += int(h.direction is not None) + int(h.fromDirection is not None)
+    _check_repeats(path, repeats, allow_repeats)
     region_start = at(headers[start_bar - 1].start)
     lo, hi = headers[start_bar - 1].start, headers[end_bar - 1].end
 
@@ -390,10 +454,8 @@ def import_guitarpro(
         chords=[],
         tuning=tuning,
         capo=int(t.offset),
-        tempo_map_note=(
-            f"tempo from score ({max(len(tempos) - 1, 0)} change(s)), no swing, "
-            "repeats not unrolled"
-        ),
+        repeats=repeats,
+        tempo_map_note=_note(max(len(tempos) - 1, 0), repeats),
     )
 
 

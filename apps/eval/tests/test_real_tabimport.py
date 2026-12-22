@@ -245,3 +245,116 @@ def test_guitar_pro_tempo_strings_frets_and_capo(tmp_path):
     assert [n.onset for n in tab.notes] == [pytest.approx(0.5), pytest.approx(3.0)]
     assert tab.capo == 2
     assert tab.tuning == ["E2", "A2", "D3", "G3", "B3", "E4"]
+
+
+def repeat_bar(number, direction="forward"):
+    return (
+        f"<barline location='{'left' if direction == 'forward' else 'right'}'>"
+        f"<repeat direction='{direction}'/></barline>"
+    )
+
+
+def test_musicxml_repeats_in_the_selected_bars_are_refused_unless_allowed(tmp_path):
+    bar1 = measure(1, tab_note(1, 0, "E", 4) + rest(3) + repeat_bar(1, "backward"), 120)
+    bar2 = measure(2, tab_note(1, 1, "F", 4) + rest(3))
+    path = write_xml(tmp_path, bar1 + bar2)
+    with pytest.raises(TabImportError, match="repeat"):
+        import_musicxml(path, start_bar=1, end_bar=2)
+    tab = import_musicxml(path, start_bar=1, end_bar=2, allow_repeats=True)
+    assert tab.repeats == 1
+    assert "1 repeat sign(s) in selected bars, not unrolled" in tab.tempo_map_note
+    # A repeat outside the selected bars does not count.
+    clean = import_musicxml(path, start_bar=2, end_bar=2)
+    assert clean.repeats == 0
+    assert "repeat" not in clean.tempo_map_note
+
+
+def test_musicxml_a_jump_counts_as_a_repeat(tmp_path):
+    bar1 = measure(1, tab_note(1, 0, "E", 4) + rest(3), 120)
+    bar2 = measure(2, "<direction><sound dacapo='yes'/></direction>" + rest(4))
+    with pytest.raises(TabImportError, match="repeat"):
+        import_musicxml(write_xml(tmp_path, bar1 + bar2), start_bar=1, end_bar=2)
+
+
+def test_a_note_tied_in_from_before_the_region_has_no_onset_in_it(tmp_path):
+    bar1 = measure(1, rest(3) + tab_note(1, 0, "E", 4, tie=["start"]), tempo=120)
+    bar2 = measure(
+        2,
+        tab_note(1, 0, "E", 4, divisions_dur=2, tie=["stop"])
+        + tab_note(1, 1, "F", 4)
+        + rest(1),
+    )
+    path = write_xml(tmp_path, bar1 + bar2)
+    tab = import_musicxml(path, start_bar=2, end_bar=2)
+    assert [(n.fret, n.onset) for n in tab.notes] == [(1, 1.0)]
+
+
+def test_musicxml_refuses_a_four_string_part(tmp_path):
+    four = "".join(
+        f"<staff-tuning line='{i + 1}'><tuning-step>{s}</tuning-step>"
+        f"<tuning-octave>{o}</tuning-octave></staff-tuning>"
+        for i, (s, o) in enumerate([("E", 1), ("A", 1), ("D", 2), ("G", 2)])
+    )
+    body = (
+        "<measure number='1'><attributes><divisions>1</divisions><staff-details>"
+        f"<staff-lines>4</staff-lines>{four}</staff-details></attributes>"
+        "<direction><sound tempo='120'/></direction>"
+        + tab_note(4, 0, "E", 1)
+        + rest(3)
+        + "</measure>"
+    )
+    with pytest.raises(TabImportError, match="standard"):
+        import_musicxml(write_xml(tmp_path, body), start_bar=1, end_bar=1)
+    # Four lines and no staff-tuning at all is refused as well.
+    bare = body.replace(four, "")
+    with pytest.raises(TabImportError, match="4-string"):
+        import_musicxml(write_xml(tmp_path, bare), start_bar=1, end_bar=1)
+
+
+def test_musicxml_refuses_drop_d(tmp_path):
+    drop_d = TUNING_XML.replace(
+        "<tuning-step>E</tuning-step><tuning-octave>2</tuning-octave>",
+        "<tuning-step>D</tuning-step><tuning-octave>2</tuning-octave>",
+        1,
+    )
+    body = measure(1, tab_note(1, 0, "E", 4) + rest(3), tempo=120).replace(
+        TUNING_XML, drop_d
+    )
+    with pytest.raises(TabImportError, match="standard"):
+        import_musicxml(write_xml(tmp_path, body), start_bar=1, end_bar=1)
+
+
+def test_guitar_pro_repeats_are_refused_unless_allowed(tmp_path):
+    gp = pytest.importorskip("guitarpro")
+    path = tmp_path / "rep.gp5"
+    build_gp5(path)
+    song = gp.parse(str(path))
+    song.measureHeaders[0].isRepeatOpen = True
+    song.measureHeaders[1].repeatClose = 1
+    gp.write(song, str(path))
+    with pytest.raises(TabImportError, match="repeat"):
+        import_guitarpro(path, track=0, start_bar=1, end_bar=2)
+    tab = import_guitarpro(path, track=0, start_bar=1, end_bar=2, allow_repeats=True)
+    assert tab.repeats == 2
+    assert "2 repeat sign(s) in selected bars, not unrolled" in tab.tempo_map_note
+    assert (
+        import_guitarpro(
+            path, track=0, start_bar=1, end_bar=1, allow_repeats=True
+        ).repeats
+        == 1
+    )
+
+
+def test_guitar_pro_refuses_drop_d_and_non_six_string_tracks(tmp_path):
+    gp = pytest.importorskip("guitarpro")
+    path = tmp_path / "drop.gp5"
+    build_gp5(path)
+    song = gp.parse(str(path))
+    song.tracks[0].strings[-1].value = 38  # low E tuned down to D
+    gp.write(song, str(path))
+    with pytest.raises(TabImportError, match="standard"):
+        import_guitarpro(path, track=0, start_bar=1, end_bar=2)
+    song.tracks[0].strings = song.tracks[0].strings[:4]
+    gp.write(song, str(path))
+    with pytest.raises(TabImportError, match="standard"):
+        import_guitarpro(path, track=0, start_bar=1, end_bar=2)
