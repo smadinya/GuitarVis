@@ -498,17 +498,84 @@ and `local`, so `open` rows were to be merged by hand. Task 11 gives it an
 - [ ] **Step 5:** README: document `--tier open` and `--jams`. Commit
   `feat(eval): import JAMS truth and add open-tier excerpts`.
 
-### Task 12: Guitar-TECHS truth (per-string MIDI)
+### Task 12: Guitar-TECHS truth (per-string MIDI) and archive members
 
-Written after the data is inspected. Guitar-TECHS (Zenodo 14963133, CC BY
-4.0) holds per-string multitrack MIDI from a Fishman Triple Play pickup:
-track = string. Its `P3_music.zip` has 12 solo electric excerpts from one
-player, with DI, mic'd-amp and two room-mic recordings (one head-mounted, one
-5 ft in front). Known risks to settle by inspection: capo use in some
-excerpts (importers refuse a capo), up to 100 ms label/signal misalignment
-(the alignment gate decides), no chord labels, clean or distorted unknown.
-The task adds `real/midiimport.py` (`import_midi(path) -> ...`) and its tests
-once the layout is known; it reuses `real-add --tier open`.
+Guitar-TECHS (Zenodo 14963133, CC BY 4.0, ICASSP 2025). `P3_music.zip`
+(129,505,089 bytes, MD5 `071ba80aecf00f4a31fbd167b3f22198`) holds
+`P3_music/midi/midi_NN.mid` and `P3_music/audio/{directinput,micamp}/*_NN.wav`
+for NN = 01..12 (48 kHz stereo, same length as the MIDI within about a
+second), one player. The MIDI (verified by inspection) is SMF type 1, 960
+ticks per beat: track 0 carries the time signature and one `set_tempo`;
+tracks 1 to 6 are named `e`, `B`, `G`, `D`, `A`, `E` (high to low), one
+string each, channel 0 to 5 in that order, from a Fishman Triple Play
+pickup. Fret = midi minus the open-string pitch. Frets are physical positions
+from the nut, so a capo needs no special handling here. Excerpts 07, 08, 11
+and 12 have 1 to 2 notes outside frets 0 to 24 (pickup or tuning errors, one
+at -4): the importer refuses them, which leaves 01 to 06, 09 and 10. Excerpt
+01 is 72.5 s, over the 60 s cap, so it needs a window. The task also settles a
+structural problem: the audio lives inside a zip, so an `open` row needs to
+name a member of an archive.
+
+**Files:**
+- Create: `apps/eval/src/guitarvis_eval/real/midiimport.py`
+- Modify: `real/manifest.py` (optional `audio.member`), `real/add.py`
+  (`--midi`, `--member`), `real/data.py` (archive sources),
+  `apps/eval/pyproject.toml` (`mido>=1.3` in the `real` extra if it is not
+  already a base dependency of `apps/eval`), `eval/real/README.md`
+- Test: `apps/eval/tests/test_real_midiimport.py`, extend
+  `test_real_add.py`, `test_real_data.py`, `test_real_manifest.py`
+
+**Interfaces:**
+- Consumes: Task 11's `JamsImport`-style result shape and `real-add --tier
+  open`; `data.cut_window`; `annotation.read_annotation`; `fretboard.parse_pitch`.
+- Produces: `class MidiImportError(Exception)`;
+  `@dataclass(frozen=True) class MidiImport: annotation: dict; clipped: int; dropped: int`;
+  `import_midi(path: Path, *, start: float = 0.0, end: float | None = None) -> MidiImport`.
+  Track names map to strings `E`=0, `A`=1, `D`=2, `G`=3, `B`=4, `e`=5; the
+  file is refused unless track 0 plus exactly those six names are present.
+  Ticks become seconds through the tempo map in track 0 (handle several
+  `set_tempo` events). A string sounds one note at a time: a `note_on` that
+  arrives while that string's previous note is still sounding ends the
+  previous note at the new onset (legato). A note still on at the end of the
+  file ends at the file's end. Notes starting before `start` or at or after
+  `end` are dropped; a note crossing `end` is clipped to it; onsets are
+  shifted by `-start`; `clipped` and `dropped` are returned. Any fret outside
+  0 to 24 raises `MidiImportError` naming the track and the count, never the
+  note values of a local row (this importer is `open`-tier only). Output is
+  exactly what `read_annotation` accepts (standard tuning names, `capo: 0`,
+  no chords). Manifest `audio.member` (optional string): a path inside the
+  archive at `audio.url`, validated as relative with no `..` and no absolute
+  or drive prefix. `real-add --tier open --midi PATH` is a truth source beside
+  `--jams`, `--tab` and `--annotation` (mutually exclusive, refused outside
+  `open`); `--member PATH` (open only) says `--audio` is an archive whose MD5
+  is `--md5`, and the excerpt is that member cut to `--window`. For `--midi`
+  the window is also the truth window: `import_midi(start=window[0],
+  end=window[1])`. `real-data` caches an archive once per MD5 under
+  `source/<md5>.zip` (rows that share an archive download it once), reads the
+  member with `zipfile` streaming (never `extractall`, never a path derived
+  from the member name), and cuts it as for any other open row.
+
+- [ ] **Step 1: Failing tests** for `import_midi` on a small SMF built in the
+  test with `mido`: exact onset and duration in seconds at 120 bpm (960
+  ticks per beat), a tempo change mid-file honoured, string from track name
+  (track `E` gives string 0), legato truncation at the new onset, a dangling
+  note ended at the file end, window start/end drop, clip and shift with
+  counts, a fret 30 and a fret -1 refused, a file with a misnamed track
+  refused, round trip through `read_annotation`. Tests for the archive
+  member: a member path with `..` or a leading `/` is refused by the manifest
+  loader and by `real-add`; `real-add --tier open --member ... --midi ...`
+  with an MD5 of the zip writes the annotation, the cut audio and a row with
+  `audio.member`; a wrong archive MD5 refuses with nothing written; `real-data`
+  with a `file://` zip URL and two rows sharing it downloads once (assert the
+  fetch count) and produces both cut excerpts; a zip-slip member name in a
+  hostile archive is refused.
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Implement** `midiimport.py`, the manifest key, the `add.py`
+  options and the `data.py` archive path.
+- [ ] **Step 4: Run** `uv run pytest apps/eval -q`, `make lint`,
+  `make typecheck`. Expected: PASS.
+- [ ] **Step 5:** README: `--midi`, `--member`, the archive cache. Commit
+  `feat(eval): import per-string MIDI truth and archive members`.
 
 ### Task 13: Build the open set
 
