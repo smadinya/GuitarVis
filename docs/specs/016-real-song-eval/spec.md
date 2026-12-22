@@ -88,8 +88,8 @@ in every place they appear.
 
 What a `local` excerpt leaves in the repo:
 
-- A manifest row carrying an opaque id (`L01`), its tier, its style cell and
-  its split. No title, artist, URL, window or tab. The mapping from id to song
+- A manifest row carrying an opaque id (`L01`), an opaque song id, its tier,
+  its style cell and its split. No title, artist, URL, window or tab. The mapping from id to song
   lives in the user's local directory.
 - A line of numbers in the committed results file, under its opaque id, and
   in the aggregates. Nothing that identifies the song.
@@ -171,6 +171,8 @@ The repo's `.gitignore` and a `make check` test keep `local/` out of git.
 ```json
 {
   "id": "O03",
+  "song": "S07",
+  "pair": "O05",
   "tier": "open",
   "split": "heldout",
   "cell": {"instrument": "electric", "tone": "distorted",
@@ -185,7 +187,10 @@ The repo's `.gitignore` and a `make check` test keep `local/` out of git.
 ```
 
 `audio.url`, `license` and `attribution` are required for `open`, absent for
-`local`. `local` rows carry only `id`, `tier`, `split` and `cell`.
+`local`. `song` is an opaque id shared by every excerpt of one song; the split is
+assigned per `song`. `pair` is optional: the id of a solo-guitar excerpt of
+the same part, used for the separation measure. `local` rows carry only `id`,
+`song`, `pair`, `tier`, `split` and `cell`.
 
 ### Annotation format
 
@@ -194,7 +199,7 @@ as `dataset.py`:
 
 ```json
 {
-  "tuning": [40, 45, 50, 55, 59, 64],
+  "tuning": ["E2", "A2", "D3", "G3", "B3", "E4"],
   "capo": 0,
   "notes": [{"onset": 1.52, "duration": 0.31, "midi": 52, "string": 1, "fret": 7}],
   "chords": [{"start": 1.50, "end": 3.10, "label": "E:min"}]
@@ -202,6 +207,8 @@ as `dataset.py`:
 ```
 
 - `string` is 0 for the lowest string, as in `tabdoc.Note`.
+- Tuning is standard in v1, because the mapper assumes it; the loader refuses
+  anything else. `fret` is from the nut, so `capo` is informational.
 - Chord labels use the same vocabulary the GuitarSet reader already maps.
 - The loader verifies `pitch_of(string, fret, tuning) == midi` for every note,
   and that notes lie in the window.
