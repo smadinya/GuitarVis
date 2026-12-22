@@ -1,6 +1,13 @@
 # Research 001 — Measuring per-note accuracy and fretboard placement
 
-Branch: `research-evaluation` · Date: 2026-12-21 · Status: research only, no code changed.
+Branch: `015-eval-per-note` (was `research-evaluation`) · Date: 2026-12-21 · Status: research only, no code changed.
+
+**Verification status (added 2026-12-21).** The dataset, licence and TART/TabCNN
+claims were re-read against the papers and dataset pages they cite; sources are
+linked inline. Several first-draft claims were wrong and are corrected, mainly
+dataset licences and label provenance (see section 6). Claims not re-checked in
+that pass are marked **unchecked**: the `mir_eval` behaviour, the calibration and
+bootstrap references, Slakh, EGDB's alignment, IDMT-SMT-Guitar and Leduc.
 
 ## Overview
 
@@ -104,18 +111,18 @@ Note precision by confidence band: 20% at 0.3, 45% at 0.4, 72% at 0.5,
 
 | Dataset | What it is | Labels | Licence / access | Caveats |
 |---|---|---|---|---|
-| GuitarSet | ~3 h acoustic, hexaphonic pickup | string/fret, onset/offset | in use | small, clean, solo only |
-| GOAT (ISMIR 2025) | 5.9 h real DI electric, ~29.5 h with amp renders | Guitar Pro tab, MIDI, tunings, techniques | Zenodo, by request, research only | breakdowns in the paper are inconsistent; verify |
-| Guitar-TECHS (ICASSP 2025) | electric, 3 players, over 5 h | MIDI, tab | CC BY 4.0 | mostly techniques, scales, chords; per-note string/fret **unverified** |
-| GAPS | ~14 h classical nylon, 200+ players | note-level MIDI, scores | CC BY 4.0 | whether fret/string labels are measured or inferred is **unverified** |
-| EGDB | ~118 min electric, re-amped DI | MIDI, per-string via hexaphonic | **unverified** | one paper says only a subset is time-aligned |
-| IDMT-SMT-Guitar | ~340 min | tab and string labels | **unverified** | not checked |
-| SynthTab | ~13,000 h rendered from DadaGP | string/fret, per-string stems | CC BY-NC 4.0 | synthetic: for training and robustness tests, not the final number |
-| DadaGP | symbolic only | tab tokens | **unverified**, copyrighted transcriptions | human fingerings of uneven quality |
-| Leduc | ~240 min | MIDI only | **unverified** | no strings |
+| [GuitarSet](https://archives.ismir.net/ismir2018/paper/000188.pdf) | 360 excerpts of about 30 s, six players who each play the same 30 lead sheets, hexaphonic pickup plus a mic | per-string pitch; **fret is derived** from pitch and an assumed known tuning (§5.2.1); capo is not mentioned | in use; CC BY 4.0 on [Zenodo](https://zenodo.org/records/1492449) | small, clean, solo/comp acoustic only |
+| [GOAT](https://arxiv.org/abs/2509.22655) (ISMIR 2025) | 5.9 h real DI electric; 29.5 h = 5 × 5.9 h through five amp configurations | Guitar Pro tab, text tokens, tunings, techniques | **[Zenodo](https://zenodo.org/records/15690894): CC BY-NC 4.0**, files restricted behind a request form, 25.1 TB; the "CC BY 4.0" on the arXiv page covers the paper only | non-commercial. Tabs: creators' DAW covers plus community tabs (linked to Songsterr), recorded as written |
+| [Guitar-TECHS](https://arxiv.org/abs/2501.03720) (ICASSP 2025) | electric, three players, 05:12:02 | six per-string MIDI tracks (Fishman Triple Play); **no explicit fret or tab labels**, so fret must be derived | CC BY 4.0 ([Zenodo](https://zenodo.org/records/14963133)) | mostly techniques, scales, chords |
+| [GAPS](https://arxiv.org/abs/2408.08653) | 14 h classical nylon, 205 performers, audio via YouTube links | note-level MIDI; fret from MusicXML tablature presumed crowdsourced and partly algorithmic | **no dataset licence found**; the CC BY-NC-SA on the arXiv page covers the paper | authors "have not verified" that the tabs match performers' choices, so fret labels are not measured fretting |
+| [EGDB](https://arxiv.org/abs/2202.09907) | 118 min electric; DI plus five amplifiers rendered through Guitar Rig 5 | MIDI, per-string via hexaphonic pickup | **no dataset licence found**; shared via a Google Drive link | alignment subset claim **unchecked** |
+| IDMT-SMT-Guitar | ~340 min (**unchecked**) | tab and string labels (**unchecked**) | **unchecked** | not checked |
+| [SynthTab](https://arxiv.org/abs/2309.09085) | rendered from DadaGP: paper says ~13,113 h, 20,715 tracks, 23 timbres; the project website says ~6,700 h and 15,211 tracks | string/fret, per-string stems | CC BY-NC 4.0 ([README](https://github.com/yongyizang/SynthTab)) | synthetic; training and robustness only |
+| [DadaGP](https://arxiv.org/abs/2107.14653) | 26,181 Guitar Pro songs, 739 genres | symbolic tab | access by request for research; **no dataset licence stated**, code MIT ([repo](https://github.com/dada-bots/dadaGP)); the paper says its files come from Ultimate Guitar's catalogue of user-submitted files and asks, without answering, whether training on copyrighted music is wrong | uneven human fingerings |
+| Leduc | ~240 min (**unchecked**) | MIDI only (**unchecked**) | **unchecked** | no strings |
 
-Sources: arXiv 2509.22655 (GOAT), 2408.08653 (GAPS), 2309.09085 (SynthTab),
-2501.03720 and zenodo.org/records/14963133 (Guitar-TECHS).
+Fret labels in these sources are derived, or inherited from tabs, in every
+case except GuitarSet's per-string pitch. None records the fret directly.
 
 ### Should we hand-find tabs and compare?
 
@@ -123,12 +130,15 @@ Only as a secondary check, never as the headline number.
 
 - **Many fingerings per pitch set.** A tab is one valid choice, not the unique
   truth. A string/fret mismatch against a tab may still be a correct, playable
-  answer. One reported result (TART, via search summary, second-hand): a model
-  hit 94.9% pitch accuracy but only 42.1% exact tab accuracy on a DadaGP
-  acoustic subset. Treat that as indicative, not confirmed.
+  answer. One reported result ([TART](https://arxiv.org/abs/2510.02597),
+  Table 6, checked in the PDF): pitch accuracy 94.9% but tab accuracy 42.1% on
+  the DadaGP acoustic subset. The paper gives no baselines, so it shows the gap
+  between pitch and placement, not how good 42.1% is.
 - **No timing.** Tabs have no seconds. Aligning to audio (DTW or forced
-  alignment) adds its own error. GOAT's authors hand-checked every song and
-  fine-aligned the MIDI rather than trust automatic alignment. Align on pitch
+  alignment) adds its own error. GOAT's authors say they
+  [hand-checked each song and fine-aligned the MIDI](https://arxiv.org/abs/2509.22655)
+  (alignment method follows GAPS) rather than trust automatic alignment
+  (as reported in the first draft; not re-read in the second pass). Align on pitch
   first, then compare string and fret, and hand-review anything the aligner
   drops.
 - **Unknown quality.** No rigorous measurement of error rates in
@@ -159,8 +169,15 @@ transcription-specific sources.
 3. **Strict tab F1.** A note counts only if it matches on onset and pitch
    *and* string and fret are equal to the truth. This is the closest to the
    goal "heard and placed correctly".
-4. **TDR** (string/fret accuracy among pitch-matched notes). The exact formula
-   in the TabCNN paper was not verified.
+4. **TDR** (string/fret accuracy among pitch-matched notes). Defined as "how
+   often a correctly-identified pitch gets assigned to the correct fret and
+   string" ([Pedroza et al. 2024](https://arxiv.org/abs/2405.14679) §2.4), and
+   in the original TabCNN paper as correct string-fret combinations divided by
+   correctly identified pitches, **frame-level**
+   ([Wiggins & Kim 2019](https://archives.ismir.net/ismir2019/paper/000033.pdf)
+   §4.3.4). Noise2Fret computes it at note level
+   ([arXiv 2608.30854](https://arxiv.org/abs/2608.30854) §3.5). Our full-mode
+   string accuracy over matched notes is the closest analogue.
 5. **Oracle-pitch placement accuracy**, on the same denominator as 3 and 4, so
    the mapper in isolation is comparable with the full pipeline.
 
@@ -176,7 +193,9 @@ transcription-specific sources.
    Written as a per-note JSON-lines log, so a note can be inspected.
 8. Placement distance: |Δfret|, string distance, same-hand-box rate.
 9. Playability: mean transition cost and the rate of impossible shapes. The
-   Fretting-Transformer paper adapts a Radicioni–Lombardo transition cost.
+   [Fretting-Transformer](https://arxiv.org/abs/2506.14223) paper reports a
+   difficulty score (adapted from a Radicioni–Lombardo transition cost, per the
+   first-draft summary; the formula itself was not re-checked).
 10. **Calibration**, for note confidence and separately for placement
     confidence: reliability diagram with bin counts, ECE (10–15 bins), MCE,
     Brier score, and a precision-versus-coverage curve. Fix with isotonic
@@ -252,14 +271,20 @@ rules; adding a fret field to the *eval* truth does not.
 
 ## 6. Open questions and unverified claims
 
-- Licences: EGDB, IDMT-SMT-Guitar, DadaGP, Leduc, GOAT (no formal licence).
-- Whether Guitar-TECHS and GAPS have per-note string/fret labels, and how.
-- TabCNN's TDR formula; Chen et al. 2022 and Riley et al. 2024 tablature
-  numbers; Zang et al. 2024–25 was not found.
-- The 94.9% / 42.1% TART figure is from a search summary.
+- Still open: licences for EGDB, GAPS (data), IDMT-SMT-Guitar and Leduc; DadaGP
+  has no dataset licence. **Resolved:** GOAT's data is CC BY-NC 4.0, not CC BY
+  4.0; Guitar-TECHS has no fret labels; GAPS fret labels come from
+  crowdsourced tablature, not measured fretting.
+- Riley et al. 2024 ([arXiv 2402.15258](https://arxiv.org/abs/2402.15258))
+  reports note-onset F1 only (e.g. 87.3 zero-shot on GuitarSet), no tablature
+  numbers. Chen et al. 2022's tablature metrics and Zang et al. 2024–25 are
+  unchecked.
+- TDR's definition is now sourced (section 3, item 4). The 94.9% / 42.1% TART
+  figure is verified against the PDF.
 - Whether GuitarSet's capo excerpts break "fret = f(string, pitch)".
   Check before deriving truth fret.
-- A diffusion-based tab paper's arXiv ID looked wrong; verify before citing.
+- The diffusion-based tab paper is [Noise2Fret, arXiv 2608.30854](https://arxiv.org/abs/2608.30854)
+  (Simionato & Bigo, 31 Aug 2026); its ID resolves.
 - Sample-size and hardware-cost figures are estimates.
 - Targets for each metric: set after the step 1 baseline exists.
 - Do the two string-accuracy numbers (58.8% full, 66.8% oracle) stay
@@ -268,12 +293,12 @@ rules; adding a fret field to the *eval* truth does not.
 ## Sources
 
 - https://mir-eval.readthedocs.io/stable/api/transcription.html
-- https://arxiv.org/html/2509.22655v1 (GOAT) · https://arxiv.org/html/2408.08653v2 (GAPS)
+- https://zenodo.org/records/15690894 (GOAT data record, licence) · https://arxiv.org/html/2509.22655v1 (GOAT) · https://arxiv.org/html/2408.08653v2 (GAPS)
 - https://arxiv.org/abs/2309.09085 and https://github.com/yongyizang/SynthTab
 - https://arxiv.org/abs/2501.03720 · https://zenodo.org/records/14963133
 - https://arxiv.org/html/2510.02597v1 (TART) · https://arxiv.org/html/2506.14223v1 (Fretting-Transformer)
 - https://arxiv.org/pdf/2405.14679 (TabCNN reproduction) · https://arxiv.org/abs/2402.15258 (Riley et al.)
-- https://arxiv.org/pdf/2202.09907.pdf (Chen et al., EGDB)
+- https://arxiv.org/pdf/2202.09907.pdf (Chen et al., EGDB) · https://archives.ismir.net/ismir2019/paper/000033.pdf (TabCNN) · https://arxiv.org/abs/2608.30854 (Noise2Fret)
 - https://proceedings.mlr.press/v70/guo17a.html (calibration) · https://arxiv.org/pdf/2106.07998
 - https://arxiv.org/abs/1909.08494 (Slakh) · https://arxiv.org/abs/2107.14653 (DadaGP)
 - https://ismir2018.ismir.net/doc/pdfs/188_Paper.pdf (GuitarSet) · https://zenodo.org/records/1492449

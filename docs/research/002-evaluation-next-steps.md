@@ -1,6 +1,9 @@
 # Research 002 — Evaluation: concrete next steps
 
-Branch: `research-evaluation` · Date: 2026-12-21 · Research only, no code changed.
+Branch: `015-eval-per-note` (was `research-evaluation`) · Date: 2026-12-21 · Research only, no code changed.
+**Verification status:** the dataset rows below were re-read against the dataset
+pages and papers, with links; see 001, section 2, for the full table and for
+corrections to the first draft.
 Builds on [001](001-evaluation-accuracy.md). Findings there are not repeated;
 read its sections 1 and 3 first.
 
@@ -42,7 +45,7 @@ offset error.
 
 | Option | How | Risk |
 |---|---|---|
-| Derive: fret = pitch − open-string pitch | one line, standard tuning | wrong under a capo or alternate tuning; **unchecked whether GuitarSet's JAMS metadata records either** |
+| Derive: fret = pitch − open-string pitch | one line, standard tuning | wrong under a capo or alternate tuning; the [GuitarSet paper](https://archives.ismir.net/ismir2018/paper/000188.pdf) (§5.2.1) says its own fret labels are derived this way from pitch and an assumed known tuning, and mentions no capo; **whether the JAMS files record either is still unchecked** |
 | Read from the annotation | if the source carries fret directly | unverified that it does |
 
 First task, 30 minutes: inspect a handful of GuitarSet JAMS files for tuning,
@@ -187,9 +190,9 @@ Today: player 05 only for test, the mono mic channel only.
 
 | Candidate | Fit | Blocker |
 |---|---|---|
-| GOAT | real DI electric with tab, techniques, alternate tunings | access by request, research only, no formal licence |
-| Guitar-TECHS | CC BY 4.0, electric, per-string MIDI pickup | mostly isolated techniques/scales; per-note string/fret **unverified** |
-| GAPS | CC BY 4.0, 14 h classical | fret labels possibly inferred; **unverified** |
+| [GOAT](https://arxiv.org/abs/2509.22655) | real DI electric with tab, techniques, alternate tunings | [Zenodo record](https://zenodo.org/records/15690894) is **CC BY-NC 4.0** (non-commercial), files by request form |
+| [Guitar-TECHS](https://arxiv.org/abs/2501.03720) | CC BY 4.0, electric, six per-string MIDI tracks | mostly isolated techniques/scales; **no fret labels**, so fret would be derived from pitch and tuning |
+| [GAPS](https://arxiv.org/abs/2408.08653) | 14 h classical; **no dataset licence found** | fret labels come from crowdsourced MusicXML tablature, not measured fretting |
 
 Order: verify labels and licences (a half-day read of the papers and a
 download of Guitar-TECHS' metadata), then pick one. Dataset adapters should

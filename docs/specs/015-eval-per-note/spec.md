@@ -66,7 +66,7 @@ separate fret score to add. A fret metric earns its place only if the truth
 can differ from standard tuning at the same string and pitch (a capo, an
 alternate tuning).
 
-Whether GuitarSet's excerpts ever do is not established. Task 1 of the plan
+The [GuitarSet paper](https://archives.ismir.net/ismir2018/paper/000188.pdf) (§5.2.1) derives its own fret labels the same way, "since the tuning of the guitar is known", and says nothing about a capo. Whether GuitarSet's excerpts ever differ from standard tuning is not established. Task 1 of the plan
 reads the annotations and records the answer here before anything is built on
 it. If some excerpts use a capo, their truth fret is not `midi − open string`
 and the harness must either read the fret from the file or leave those
