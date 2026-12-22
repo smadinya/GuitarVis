@@ -10,7 +10,7 @@ Start here: [`docs/specs/001-guitarvis-design/spec.md`](docs/specs/001-guitarvis
 ## Commands
 
 `make install` · `make check` · `make test` · `make schema` · `make eval-data` · `make eval` ·
-`make sweep` · `make smoke-url` · `make services` · `make migrate` · `make api` · `make worker` ·
+`make sweep` · `make real-check` · `make real-add` · `make real-data` · `make smoke-url` · `make services` · `make migrate` · `make api` · `make worker` ·
 `make web` · `make help`
 
 `make check` is what CI runs. Run it before claiming anything works.
@@ -105,6 +105,11 @@ All six are built. Phases 1–2 held the technical risk.
 - Spec 012 added migration `r0002` (`source_url`, and a nullable `upload_key`).
   On a dev database made before it, run `make migrate` before `make api`, or
   the api's queries fail against the old table.
+- The real-song set (spec 016) lives in `eval/real/`; read its README. The
+  `local` tier (commercial songs) is never committed: its manifest rows are
+  opaque and its annotations stay under `~/.cache/guitarvis/real/local/`.
+  `make real-data` fetches the open audio. The alignment threshold is fixed in
+  `apps/eval/src/guitarvis_eval/real/align.py`; changing it needs a new spec.
 - Strummed passages come from `apps/worker/src/guitarvis_worker/strumming.py`,
   which runs after stage 4 and is not a stage. Its values are from spec 014 and
   are not tuned by eye. A finished job keeps its old document, with no strummed

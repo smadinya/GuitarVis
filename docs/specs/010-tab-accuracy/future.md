@@ -57,6 +57,7 @@ Published tab is a ready source of truth for string and fret, as long as it
 is checked against the recording.
 
 - It would also give the harness its first measure of separation quality.
+- **Picked up** by [spec 016](../016-real-song-eval/spec.md).
 - **Pick it up when:** before the string-hearing work, which needs it. Or as
   soon as GuitarSet and real-song behaviour visibly disagree.
 

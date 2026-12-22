@@ -289,3 +289,14 @@ def test_skipped_local_ids_are_named_when_nothing_is_left_to_score(tmp_path, cap
     assert code == 1
     assert "excerpts to score" in err
     assert "L1" in err and TITLE not in err
+
+
+def test_an_empty_manifest_loads_and_scoring_it_fails_clearly(tmp_path, capsys):
+    (tmp_path / "manifest.json").write_text("[]")
+    assert load_manifest(tmp_path / "manifest.json") == []
+    code = main(
+        ["--dataset", "real", "--committed-dir", str(tmp_path),
+         "--data-dir", str(tmp_path), "--out", str(tmp_path)]
+    )  # fmt: skip
+    assert code == 1
+    assert "no heldout excerpts to score" in capsys.readouterr().err
