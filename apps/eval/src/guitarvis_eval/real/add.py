@@ -61,8 +61,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bars", type=int, nargs=2, metavar=("FIRST", "LAST"),
                    help="bars to import from --tab (1-based, inclusive)")  # fmt: skip
     p.add_argument("--track", type=int, default=0, help="Guitar Pro track index")
-    p.add_argument("--tab-start", type=float, default=0.0,
-                   help="seconds into the bars where the window begins")  # fmt: skip
+    p.add_argument("--tab-start", type=float, default=None,
+                   help="required with --tab: seconds on the TAB's own clock, "
+                   "from the first imported bar, where the excerpt begins. "
+                   "Unlike --window: seconds in the source recording.")  # fmt: skip
     p.add_argument("--allow-repeats", action="store_true")
     p.add_argument("--cell", required=True)
     p.add_argument("--window", type=float, nargs=2, required=True,
@@ -88,6 +90,8 @@ def _annotation_json(args: argparse.Namespace) -> dict[str, Any]:
         return data
     if args.bars is None:
         raise AddError("--tab needs --bars FIRST LAST")
+    if args.tab_start is None:
+        raise AddError("--tab needs --tab-start (tab seconds; not --window)")
     first, last = args.bars
     try:
         if args.tab.suffix.lower() in _GP_SUFFIXES:
@@ -155,45 +159,66 @@ def _add(args: argparse.Namespace) -> None:
         wav = stage / f"{args.id}.wav"
         cut_window(args.audio, start, end, wav)
 
-        # Everything is valid; now write.
+        index_path = root / "local" / "index.json"
+        index_before: str | None = None
+        new_index = ""
+        if local:
+            if index_path.is_file():
+                index_before = index_path.read_text()
+            new_index = _index_text(index_before, args.id, start, end, args.title)
+
+        # Everything is valid; now write, undoing it all if a write fails.
         ann_dir = (
             (root / "local" / "annotations") if local else committed / "annotations"
         )
-        ann_dir.mkdir(parents=True, exist_ok=True)
-        (root / "audio").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(wav, root / "audio" / wav.name)
-        shutil.copyfile(annotation, ann_dir / annotation.name)
-        if local:
-            _write_index(root / "local" / "index.json", args.id, start, end, args.title)
+        made: list[Path] = []
         tmp = manifest.with_name(manifest.name + ".tmp")
-        tmp.write_text(
-            json.dumps([*existing, row], indent=2, ensure_ascii=False) + "\n"
-        )
-        tmp.replace(manifest)
+        try:
+            ann_dir.mkdir(parents=True, exist_ok=True)
+            (root / "audio").mkdir(parents=True, exist_ok=True)
+            for src, dest in (
+                (wav, root / "audio" / wav.name),
+                (annotation, ann_dir / annotation.name),
+            ):
+                made.append(dest)
+                shutil.copyfile(src, dest)
+            if local:
+                index_path.write_text(new_index)
+            tmp.write_text(
+                json.dumps([*existing, row], indent=2, ensure_ascii=False) + "\n"
+            )
+            tmp.replace(manifest)
+        except BaseException:
+            for path in [*made, tmp]:
+                path.unlink(missing_ok=True)
+            if local:
+                if index_before is None:
+                    index_path.unlink(missing_ok=True)
+                else:
+                    index_path.write_text(index_before)
+            raise
 
 
 def _row_of(path: Path, rid: str) -> Any:
     return next(r for r in load_manifest(path) if r.id == rid)
 
 
-def _write_index(
-    path: Path, rid: str, start: float, end: float, title: str | None
-) -> None:
-    index: dict[str, Any] = {}
-    if path.is_file():
-        index = json.loads(path.read_text())
+def _index_text(
+    before: str | None, rid: str, start: float, end: float, title: str | None
+) -> str:
+    index: dict[str, Any] = json.loads(before) if before is not None else {}
     entry: dict[str, Any] = {"window": [start, end]}
     if title:
         entry["title"] = title
     index[rid] = entry
-    path.write_text(json.dumps(index, indent=2) + "\n")
+    return json.dumps(index, indent=2) + "\n"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         _add(args)
-    except (AddError, OSError) as error:
+    except Exception as error:
         if args.tier == "local":
             # A message could quote a title, a path or a window.
             print(f"error: {args.id}: not added ({type(error).__name__})",

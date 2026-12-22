@@ -61,3 +61,13 @@ def test_data_lists_missing_local_audio_by_id_only(tmp_path, capsys):
     run(tmp_path)
     assert "L1" not in capsys.readouterr().out
     assert json.loads((tmp_path / "committed" / "manifest.json").read_text()) == rows
+
+
+@needs_ffmpeg
+def test_data_refuses_a_source_shorter_than_the_window(tmp_path, capsys):
+    src = tmp_path / "remote" / "a.wav"
+    write_wav(src, 2.0)  # the window is 1-4 s
+    make_committed(tmp_path, [open_row(src.as_uri(), md5_of(src))])
+    assert run(tmp_path) == 1
+    assert "O1" in capsys.readouterr().err
+    assert not (tmp_path / "real" / "audio" / "O1.wav").exists()

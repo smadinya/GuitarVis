@@ -127,3 +127,102 @@ def test_add_refuses_a_song_straddling_the_split(tmp_path):
         "A"
     ]
     assert not (tmp_path / "real" / "audio" / "B.wav").exists()
+
+
+def run_tab(tmp_path: Path, xml: Path, *extra: str, id="T1"):
+    src = tmp_path / "my-secret-recording.wav"
+    if not src.exists():
+        write_wav(src, 8.0)
+    return add.main([
+        "--id", id, "--song", "S1", "--audio", str(src), "--tab", str(xml),
+        "--bars", "1", "1", "--cell", CELL, "--window", "1", "5",
+        "--tier", "own", "--split", "dev",
+        "--real-dir", str(tmp_path / "real"),
+        "--committed-dir", str(tmp_path / "committed"), *extra,
+    ])  # fmt: skip
+
+
+def tab_xml(tmp_path: Path, repeat: bool) -> Path:
+    from test_real_tabimport import measure, repeat_bar, rest, tab_note, write_xml
+
+    body = rest(1) + tab_note(1, 0, "E", 4) + rest(2)
+    if repeat:
+        body += repeat_bar(1, "backward")
+    return write_xml(tmp_path, measure(1, body, 120))
+
+
+def onsets(path: Path) -> list[float]:
+    return [n["onset"] for n in json.loads(path.read_text())["notes"]]
+
+
+@needs_ffmpeg
+def test_add_tab_start_shifts_onsets_by_exactly_that_much(tmp_path):
+    committed = make_committed(tmp_path)
+    xml = tab_xml(tmp_path, repeat=False)
+    assert run_tab(tmp_path, xml, "--tab-start", "0", id="A") == 0
+    assert run_tab(tmp_path, xml, "--tab-start", "0.25", id="B") == 0
+    a = onsets(committed / "annotations" / "A.json")
+    b = onsets(committed / "annotations" / "B.json")
+    assert abs(a[0] - 0.5) < 1e-6
+    assert abs((a[0] - b[0]) - 0.25) < 1e-6
+
+
+@needs_ffmpeg
+def test_add_tab_requires_tab_start(tmp_path, capsys):
+    make_committed(tmp_path)
+    assert run_tab(tmp_path, tab_xml(tmp_path, repeat=False)) == 1
+    assert "--tab-start" in capsys.readouterr().err
+    assert not (tmp_path / "real").exists()
+
+
+@needs_ffmpeg
+def test_add_tab_repeats_refused_unless_allowed(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    xml = tab_xml(tmp_path, repeat=True)
+    assert run_tab(tmp_path, xml, "--tab-start", "0") == 1
+    assert "repeat" in capsys.readouterr().err
+    assert json.loads((committed / "manifest.json").read_text()) == []
+    assert run_tab(tmp_path, xml, "--tab-start", "0", "--allow-repeats") == 0
+
+
+@needs_ffmpeg
+def test_add_local_with_corrupt_index_fails_and_leaves_nothing(tmp_path, capsys):
+    committed = make_committed(tmp_path)
+    index = tmp_path / "real" / "local" / "index.json"
+    index.parent.mkdir(parents=True)
+    index.write_text("{not json" + TITLE)
+    assert run(tmp_path, "--title", TITLE, tier="local", id="L9") == 1
+    out = capsys.readouterr()
+    for text in (out.out, out.err):
+        assert TITLE not in text and "secret" not in text
+        assert str(tmp_path) not in text and "Traceback" not in text
+    assert "L9" in out.err
+    assert json.loads((committed / "manifest.json").read_text()) == []
+    assert not (tmp_path / "real" / "audio" / "L9.wav").exists()
+    assert not (tmp_path / "real" / "local" / "annotations" / "L9.json").exists()
+    assert not (committed / "manifest.json.tmp").exists()
+
+
+@needs_ffmpeg
+def test_add_rolls_back_when_a_later_write_fails(tmp_path, monkeypatch):
+    committed = make_committed(tmp_path)
+    original = Path.replace
+
+    def boom(self, target):
+        if self.name == "manifest.json.tmp":
+            raise OSError("disk")
+        return original(self, target)
+
+    monkeypatch.setattr(Path, "replace", boom)
+    assert run(tmp_path) == 1
+    assert not (tmp_path / "real" / "audio" / "T1.wav").exists()
+    assert not (committed / "annotations" / "T1.json").exists()
+    assert not (committed / "manifest.json.tmp").exists()
+
+
+@needs_ffmpeg
+def test_add_refuses_a_source_shorter_than_the_window(tmp_path):
+    committed = make_committed(tmp_path)
+    assert run(tmp_path, window=("20", "24")) == 1  # source is 8 s
+    assert not (tmp_path / "real").exists()
+    assert json.loads((committed / "manifest.json").read_text()) == []

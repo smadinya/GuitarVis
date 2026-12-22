@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import wave
 from collections.abc import Sequence
 from pathlib import Path
 from urllib.parse import urlparse
@@ -43,6 +44,14 @@ def cut_window(source: Path, start: float, end: float, out: Path) -> None:
     if done.returncode != 0 or not partial.is_file():
         partial.unlink(missing_ok=True)
         raise OSError(f"ffmpeg could not cut the window (exit {done.returncode})")
+    try:
+        with wave.open(str(partial), "rb") as produced:
+            got = produced.getnframes() / produced.getframerate()
+    except (wave.Error, EOFError, ZeroDivisionError):
+        got = 0.0
+    if got < (end - start) - 0.1:
+        partial.unlink(missing_ok=True)
+        raise OSError("the source is shorter than the window")
     partial.replace(out)
 
 
