@@ -36,7 +36,7 @@ distortion, no acoustic and no phone-mic recordings yet (issue #68).
   to cost close to nothing (#56) and Demucs is not deterministic (#29).
 - The committed dev results file exists as the baseline for tuning (#42),
   beside the held-out file that gets reported. The numbers are point estimates
-  on 3 and 4 excerpts with no intervals (spec 015 is design only), so do not
+  on 4 dev and 3 held-out excerpts with no intervals (spec 015 is design only), so do not
   compare the dev and held-out figures as if they measured the same thing.
 
 ## Cache layout
