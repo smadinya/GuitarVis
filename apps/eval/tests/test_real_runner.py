@@ -127,6 +127,7 @@ def excerpt():
 
 
 def test_a_separator_feeds_the_transcriber_its_stem(tmp_path):
+    pytest.importorskip("mir_eval")  # eval-full extra
     transcriber, analyzer = FakeTranscriber(), FakeAnalyzer()
     mix, stem = tmp_path / "mix.wav", tmp_path / "stem.wav"
     score_full(
@@ -142,6 +143,7 @@ def test_a_separator_feeds_the_transcriber_its_stem(tmp_path):
 
 
 def test_without_a_separator_guitarset_behaves_as_before(tmp_path):
+    pytest.importorskip("mir_eval")  # eval-full extra
     transcriber, analyzer = FakeTranscriber(), FakeAnalyzer()
     mix = tmp_path / "mix.wav"
     score_full(
@@ -156,6 +158,7 @@ def test_without_a_separator_guitarset_behaves_as_before(tmp_path):
 
 
 def test_only_full_mix_rows_are_separated(tmp_path):
+    pytest.importorskip("mir_eval")  # eval-full extra
     committed, root = build(tmp_path, audio=("O1", "O2", "L1"))
     items, skipped = load_items("heldout", root=root, committed=committed, full=True)
     transcriber, separator = FakeTranscriber(), FakeSeparator(tmp_path / "stem.wav")
