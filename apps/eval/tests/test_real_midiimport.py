@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
-import mido
 import pytest
 from guitarvis_eval.real.annotation import read_annotation
 from guitarvis_eval.real.midiimport import MidiImportError, import_midi
+
+mido = pytest.importorskip("mido")  # optional extra: `uv sync --extra real`
 
 TPB = 960
 NAMES = ["e", "B", "G", "D", "A", "E"]  # tracks 1..6, high to low

@@ -15,11 +15,13 @@ import math
 from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import mido
 from guitarvis_core.fretboard import parse_pitch
 from guitarvis_core.tabdoc import STANDARD_TUNING
+
+if TYPE_CHECKING:
+    import mido
 
 MAX_FRET = 24
 # Track name -> string index (E=0 ... e=5).
@@ -37,7 +39,7 @@ class MidiImport:
     dropped: int
 
 
-def _tempo_seconds(track: mido.MidiTrack, tpb: int) -> Any:
+def _tempo_seconds(track: "mido.MidiTrack", tpb: int) -> Any:
     """A function from absolute ticks to seconds through the tempo map."""
     changes: list[tuple[int, int]] = []
     tick = 0
@@ -61,7 +63,7 @@ def _tempo_seconds(track: mido.MidiTrack, tpb: int) -> Any:
     return to_seconds
 
 
-def _string_notes(track: mido.MidiTrack, file_end: int) -> list[tuple[int, int, int]]:
+def _string_notes(track: "mido.MidiTrack", file_end: int) -> list[tuple[int, int, int]]:
     """(start tick, end tick, midi) of each note on one string, legato-cut."""
     notes: list[tuple[int, int, int]] = []
     active: tuple[int, int] | None = None  # (start tick, midi)
@@ -84,6 +86,12 @@ def _string_notes(track: mido.MidiTrack, file_end: int) -> list[tuple[int, int, 
 def import_midi(
     path: Path, *, start: float = 0.0, end: float | None = None
 ) -> MidiImport:
+    try:
+        import mido  # lazy: an optional extra
+    except ImportError as error:
+        raise MidiImportError(
+            "reading MIDI needs the optional `real` extra: run `uv sync --extra real`"
+        ) from error
     try:
         mid = mido.MidiFile(path)
     except (OSError, ValueError, EOFError, KeyError, IndexError, TypeError) as error:

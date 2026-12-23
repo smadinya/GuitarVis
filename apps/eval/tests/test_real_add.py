@@ -428,6 +428,7 @@ MEMBER = "P3_music/audio/directinput/take_01.wav"
 
 
 def _midi_setup(tmp_path: Path, member: str = MEMBER):
+    pytest.importorskip("mido")  # optional extra: `uv sync --extra real`
     from real_fixtures import write_zip
     from test_real_midiimport import write_smf
 
@@ -515,6 +516,7 @@ def test_a_member_that_is_not_in_the_archive_is_refused(tmp_path, capsys):
 
 @needs_ffmpeg
 def test_a_midi_fret_out_of_range_is_refused_with_nothing_written(tmp_path, capsys):
+    pytest.importorskip("mido")
     from test_real_midiimport import write_smf
 
     committed = make_committed(tmp_path)
