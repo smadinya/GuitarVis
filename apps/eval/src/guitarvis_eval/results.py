@@ -64,14 +64,17 @@ def write_results(
     today: date | None = None,
     repo: Path = REPO_ROOT,
     transcription: TranscriptionSettings | None = None,
+    dataset: str = "guitarset",
+    extra: dict[str, object] | None = None,
 ) -> Path:
     sha, dirty = git_state(repo)
     day = (today or date.today()).isoformat()
     # A dirty run gets its own name, so that rerunning mid-edit can never
     # overwrite the clean, committable result for the same commit.
     suffix = "-dirty" if dirty else ""
-    path = out_dir / f"{day}-{sha}-{mode}-{split}{suffix}.json"
-    payload = {
+    named = mode if dataset == "guitarset" else f"{dataset}-{mode}"
+    path = out_dir / f"{day}-{sha}-{named}-{split}{suffix}.json"
+    payload: dict[str, object] = {
         "date": day,
         "commit": sha,
         "dirty": dirty,
@@ -81,6 +84,9 @@ def write_results(
         "summary": summary,
         "excerpts": excerpts,
     }
+    if dataset != "guitarset":
+        payload["dataset"] = dataset  # GuitarSet files keep their old shape
+    payload.update(extra or {})
     if transcription is not None:
         payload["transcription_settings"] = dataclasses.asdict(transcription)
     out_dir.mkdir(parents=True, exist_ok=True)

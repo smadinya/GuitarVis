@@ -6,6 +6,7 @@ read the module docstring in __init__.py first.
 
 import argparse
 import sys
+import tempfile
 from pathlib import Path
 
 from guitarvis_worker.stages.fretboard import ViterbiFretboardMapper
@@ -27,6 +28,16 @@ from guitarvis_eval.dataset import (
     mic_audio_path,
     read_jams,
 )
+from guitarvis_eval.real.annotation import AnnotationError
+from guitarvis_eval.real.manifest import ManifestError, resolve_root
+from guitarvis_eval.real.results import group_by_tier, redact, separation_gaps
+from guitarvis_eval.real.run import (
+    COMMITTED_DIR,
+    RealSetError,
+    load_items,
+    needs_separator,
+    score_items,
+)
 from guitarvis_eval.results import RESULTS_DIR, write_results
 from guitarvis_eval.runner import (
     ExcerptScore,
@@ -40,7 +51,13 @@ from guitarvis_eval.runner import (
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m guitarvis_eval",
-        description="GuitarSet evaluation. Measured, never gated.",
+        description="GuitarSet and real-song evaluation. Measured, never gated.",
+    )
+    parser.add_argument(
+        "--dataset",
+        choices=("guitarset", "real"),
+        default="guitarset",
+        help="guitarset (default), or the real-song set from eval/real/",
     )
     parser.add_argument(
         "--full",
@@ -50,16 +67,25 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--split",
-        choices=("test", "dev"),
-        default="test",
-        help="test is player 05 and is what gets committed; dev is players "
-        "00-04, for tuning MapperCosts (default: test)",
+        choices=("test", "dev", "heldout"),
+        default=None,
+        help="guitarset: test is player 05 and is what gets committed; dev is "
+        "players 00-04, for tuning MapperCosts (default: test). real: heldout "
+        "is what gets committed; dev is for tuning (default: heldout)",
     )
     parser.add_argument(
         "--data-dir",
         type=Path,
         default=None,
-        help="GuitarSet root (default: $GUITARSET_DIR, else the eval-data cache)",
+        help="GuitarSet root (default: $GUITARSET_DIR, else the eval-data cache); "
+        "for --dataset real, the real-set root (default: $GUITARVIS_REAL_DIR, "
+        "else ~/.cache/guitarvis/real)",
+    )
+    parser.add_argument(
+        "--committed-dir",
+        type=Path,
+        default=COMMITTED_DIR,
+        help=argparse.SUPPRESS,  # where manifest.json lives; tests point it away
     )
     parser.add_argument(
         "--out",
@@ -71,7 +97,18 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _build_parser().parse_args(argv)
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    valid = ("dev", "heldout") if args.dataset == "real" else ("test", "dev")
+    if args.split is None:
+        args.split = valid[-1] if args.dataset == "real" else "test"
+    if args.split not in valid:
+        parser.error(
+            f"--split {args.split} is not a {args.dataset} split "
+            f"(choose from {', '.join(valid)})"
+        )
+    if args.dataset == "real":
+        return _main_real(args)
     root = args.data_dir or data_dir()
 
     try:
@@ -147,6 +184,91 @@ def main(argv: list[str] | None = None) -> int:
         bands = [s.confidence for s in scores if s.confidence is not None]
         chords = [s.chord_confidence for s in scores if s.chord_confidence]
         _print_thresholds(sum(bands, ConfidenceBands()), sum(chords, ConfidenceBands()))
+    print(f"wrote {written}", file=sys.stderr)
+    return 0
+
+
+def _main_real(args: argparse.Namespace) -> int:
+    mapper = ViterbiFretboardMapper()
+    mode = "full" if args.full else "oracle"
+    try:
+        root = resolve_root(args.data_dir)
+        items, skipped = load_items(
+            args.split, root=root, committed=args.committed_dir, full=args.full
+        )
+    except (ManifestError, RealSetError, AnnotationError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    if not items:
+        if skipped:
+            print(f"skipped (no audio): {', '.join(skipped)}", file=sys.stderr)
+        print(f"error: no {args.split} excerpts to score", file=sys.stderr)
+        return 1
+
+    transcription: TranscriptionSettings | None = None
+    with tempfile.TemporaryDirectory(prefix="guitarvis-eval-stems-") as stems:
+        if args.full:
+            try:
+                import mir_eval  # noqa: F401  (fail now, not after minutes of audio)
+                from guitarvis_worker.stages.separation import DemucsSeparator
+                from guitarvis_worker.stages.structure import LibrosaStructureAnalyzer
+                from guitarvis_worker.stages.transcription import (
+                    BasicPitchTranscriber,
+                )
+
+                separator = (
+                    DemucsSeparator(work_dir=Path(stems))
+                    if needs_separator(items)
+                    else None
+                )
+            except ImportError as error:
+                print(
+                    f"error: full mode needs the ML stack ({error}). "
+                    "Run `uv sync --extra eval-full`.",
+                    file=sys.stderr,
+                )
+                return 1
+            transcriber = BasicPitchTranscriber()
+            transcription = transcriber.settings
+            scores = score_items(
+                items,
+                full=True,
+                mapper=mapper,
+                transcriber=transcriber,
+                analyzer=LibrosaStructureAnalyzer(),
+                separator=separator,
+            )
+        else:
+            scores = score_items(items, full=False, mapper=mapper)
+
+    rows = [item.row for item in items]
+    by_id = {row.id: row for row in rows}
+    tiers = {
+        tier: summarize(members)
+        for tier, members in group_by_tier(scores, rows).items()
+    }
+    summary = summarize(scores)
+    written = write_results(
+        mode=mode,
+        split=args.split,
+        costs=mapper.costs,
+        summary=summary,
+        excerpts=[redact(score_to_dict(s), by_id[s.name]) for s in scores],
+        out_dir=args.out,
+        transcription=transcription,
+        dataset="real",
+        extra={
+            "tiers": tiers,
+            "separation_gaps": separation_gaps(scores, rows),
+            "skipped": skipped,
+        },
+    )
+    _print_table(summary)
+    for tier, totals in tiers.items():
+        print(f"tier {tier}")
+        _print_table({"all": totals["all"]})
+    if skipped:
+        print(f"skipped (no audio): {', '.join(skipped)}", file=sys.stderr)
     print(f"wrote {written}", file=sys.stderr)
     return 0
 

@@ -1,0 +1,262 @@
+[
+  {
+    "id": "O1",
+    "song": "S1",
+    "tier": "open",
+    "split": "dev",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 29.997
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/11406378/files/01.wav/content",
+      "md5": "2eb739c5fb73e6327bb47267afe3eddf",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza, Abreu, Corey, Roman. EGSet12. Zenodo record 11406378 (2024). CC BY 4.0."
+    },
+    "truth": {
+      "origin": "dataset annotation (EGSet12 JAMS)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 1,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.9239,
+        "offset_s": 0.0232,
+        "drift_s": -0.1513,
+        "passed": true,
+        "threshold": 0.65
+      },
+      "spot_checked": true
+    }
+  },
+  {
+    "id": "O2",
+    "song": "S2",
+    "tier": "open",
+    "split": "heldout",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 35.996
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/11406378/files/03.wav/content",
+      "md5": "28141f17e46399553c52f5ed27bc10e2",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza, Abreu, Corey, Roman. EGSet12. Zenodo record 11406378 (2024). CC BY 4.0."
+    },
+    "truth": {
+      "origin": "dataset annotation (EGSet12 JAMS)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 0,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.7308,
+        "offset_s": 0.0232,
+        "drift_s": -0.9681,
+        "passed": true,
+        "threshold": 0.65
+      },
+      "spot_checked": true
+    }
+  },
+  {
+    "id": "O3",
+    "song": "S3",
+    "tier": "open",
+    "split": "dev",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 30.545
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/11406378/files/04.wav/content",
+      "md5": "6fe2f6f915953e8ae28b8a84a7677d0f",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza, Abreu, Corey, Roman. EGSet12. Zenodo record 11406378 (2024). CC BY 4.0."
+    },
+    "truth": {
+      "origin": "dataset annotation (EGSet12 JAMS)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 0,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.6882,
+        "offset_s": 0.0232,
+        "drift_s": -0.0244,
+        "passed": true,
+        "threshold": 0.65
+      },
+      "spot_checked": true
+    }
+  },
+  {
+    "id": "O4",
+    "song": "S4",
+    "tier": "open",
+    "split": "dev",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 30.857
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/11406378/files/02.wav/content",
+      "md5": "69b8701ea9a81428a6346e0d3d4b9b85",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza, Abreu, Corey, Roman. EGSet12. Zenodo record 11406378 (2024). CC BY 4.0."
+    },
+    "truth": {
+      "origin": "dataset annotation (EGSet12 JAMS)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 0,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.8388,
+        "offset_s": 0.0232,
+        "drift_s": -0.0906,
+        "passed": true,
+        "threshold": 0.65
+      },
+      "spot_checked": true
+    }
+  },
+  {
+    "id": "O6",
+    "song": "S6",
+    "tier": "open",
+    "split": "heldout",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 37.335
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content",
+      "md5": "071ba80aecf00f4a31fbd167b3f22198",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza Villalobos, Taheri, Abreu, Corey, Roman. Guitar-TECHS. Zenodo record 14963133 (2025). CC BY 4.0.",
+      "member": "P3_music/audio/micamp/micamp_02.wav"
+    },
+    "truth": {
+      "origin": "dataset annotation (Guitar-TECHS per-string MIDI)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 0,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.6786,
+        "offset_s": 0.0,
+        "drift_s": -1.1106,
+        "passed": true,
+        "threshold": 0.65
+      }
+    }
+  },
+  {
+    "id": "O7",
+    "song": "S7",
+    "tier": "open",
+    "split": "dev",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 29.292
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content",
+      "md5": "071ba80aecf00f4a31fbd167b3f22198",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza Villalobos, Taheri, Abreu, Corey, Roman. Guitar-TECHS. Zenodo record 14963133 (2025). CC BY 4.0.",
+      "member": "P3_music/audio/micamp/micamp_03.wav"
+    },
+    "truth": {
+      "origin": "dataset annotation (Guitar-TECHS per-string MIDI)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 0,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.6923,
+        "offset_s": 0.0,
+        "drift_s": -2.1677,
+        "passed": true,
+        "threshold": 0.65
+      },
+      "spot_checked": true
+    }
+  },
+  {
+    "id": "O8",
+    "song": "S8",
+    "tier": "open",
+    "split": "heldout",
+    "cell": {
+      "instrument": "electric",
+      "tone": "clean",
+      "source": "solo",
+      "capture": "studio"
+    },
+    "window": {
+      "start": 0.0,
+      "end": 37.084
+    },
+    "audio": {
+      "url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content",
+      "md5": "071ba80aecf00f4a31fbd167b3f22198",
+      "license": "CC BY 4.0",
+      "attribution": "Pedroza Villalobos, Taheri, Abreu, Corey, Roman. Guitar-TECHS. Zenodo record 14963133 (2025). CC BY 4.0.",
+      "member": "P3_music/audio/micamp/micamp_04.wav"
+    },
+    "truth": {
+      "origin": "dataset annotation (Guitar-TECHS per-string MIDI)",
+      "source": "url",
+      "tempo_map_note": null,
+      "clipped": 0,
+      "dropped": 0,
+      "alignment": {
+        "score": 0.7086,
+        "offset_s": 0.0,
+        "drift_s": -0.1212,
+        "passed": true,
+        "threshold": 0.65
+      }
+    }
+  }
+]

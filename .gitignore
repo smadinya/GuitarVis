@@ -56,3 +56,6 @@ tmp/
 #   web/src/types/   likewise
 #   eval/results/    tracked metric history; the point is comparing runs
 # ──────────────────────────────────────────────────────────────────────
+
+# Commercial songs and their tabs are never committed (spec 016).
+eval/real/local/
