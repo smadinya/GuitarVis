@@ -134,13 +134,13 @@ sweep: ## Tune MapperCosts and transcription settings on dev. Never gated.
 	$(UV) run python -m guitarvis_eval.sweep $(ARGS)
 
 real-check: ## Align the real set's annotations to their audio. Needs audio — not part of `check`.
-	$(UV) run python -m guitarvis_eval.real.check $(ARGS)
+	@$(UV) run python -m guitarvis_eval.real.check $(ARGS)
 
 real-add: ## Add an own or local take to the real set (ARGS=...). Needs ffmpeg — not part of `check`.
-	$(UV) run python -m guitarvis_eval.real.add $(ARGS)
+	@$(UV) run python -m guitarvis_eval.real.add $(ARGS)
 
 real-data: ## Fetch the real set's open audio and cut windows. Needs ffmpeg — not part of `check`.
-	$(UV) run python -m guitarvis_eval.real.data $(ARGS)
+	@$(UV) run python -m guitarvis_eval.real.data $(ARGS)
 
 eval-data: ## Download GuitarSet into ~/.cache (ARGS=--audio for full mode's audio)
 	$(UV) run python -m guitarvis_eval.download $(ARGS)

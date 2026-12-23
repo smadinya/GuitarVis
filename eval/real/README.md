@@ -1,7 +1,9 @@
 # The real-song set (spec 016)
 
-Excerpts of real recordings with ground-truth tab, for what GuitarSet cannot
-show: full mixes, separation bleed, distortion, electric guitar. Design:
+Excerpts of real recordings with ground-truth tab, meant for what GuitarSet
+cannot show: full mixes, separation bleed, distortion, electric guitar. Today
+the set covers only clean electric solo recordings (see Current contents).
+Design:
 [`docs/specs/016-real-song-eval/spec.md`](../../docs/specs/016-real-song-eval/spec.md).
 Measured, never gated: none of these targets is part of `make check`.
 
@@ -13,8 +15,29 @@ Measured, never gated: none of these targets is part of `make check`.
 | `own` | Our own recordings | supplied by `make real-add` | `eval/real/annotations/` (git) | full, with `window` |
 | `local` | Commercial songs, on one machine | local only | `<cache>/local/annotations/` | opaque: `id`, `song`, `pair`, `tier`, `split`, `cell` |
 
-`eval/real/manifest.json` lists every excerpt. It is `[]` until the first take
-is added.
+`eval/real/manifest.json` lists every excerpt (7 rows today).
+
+## Current contents
+
+The committed set is 7 open-tier excerpts (dev O1 O3 O4 O7, held out O2 O6 O8)
+from EGSet12 (O1-O4) and Guitar-TECHS (O6-O8), all electric, clean, solo,
+studio, one player per dataset. It has no full mixes, no separation bleed, no
+distortion, no acoustic and no phone-mic recordings yet (issue #68).
+
+- The annotations carry no chords, so the chord accuracy and chord-confidence
+  figures in the results files are computed against "no chord" everywhere and
+  mean nothing. Do not use them as a baseline.
+- Guitar-TECHS truth comes from a pickup and has short-note artifacts from
+  slides and glitches (issue #74). EGSet12 and Guitar-TECHS truth is per-note
+  only.
+- Solo rows are scored without separation, so the committed before-number
+  measures the transcriber on the raw recording, not the app's full path
+  (production separates every upload). Separating clean solo guitar is expected
+  to cost close to nothing (#56) and Demucs is not deterministic (#29).
+- The committed dev results file exists as the baseline for tuning (#42),
+  beside the held-out file that gets reported. The numbers are point estimates
+  on 3 and 4 excerpts with no intervals (spec 015 is design only), so do not
+  compare the dev and held-out figures as if they measured the same thing.
 
 ## Cache layout
 
@@ -44,7 +67,8 @@ anything is written. Flags:
   `--tier open|own|local`, `--split dev|heldout`, `--window START END` (all required).
   `--pair ID` names the solo excerpt a full mix pairs with.
 - Truth, one of `--annotation FILE.json`, `--jams FILE.jams` (EGSet12: fret
-  is derived from the MIDI value and string; notes past the file's duration are
+  is derived from the MIDI value and string, assuming standard tuning; the
+  window must start at 0, since JAMS times are file-relative; notes past the file's duration are
   dropped or clipped and counted in the row's `truth`), `--midi FILE.mid`
   (Guitar-TECHS, open only: six string tracks named e, B, G, D, A, E; fret is
   MIDI minus the open string; legato overlaps end at the next onset; a fret outside 0-24
@@ -55,7 +79,8 @@ anything is written. Flags:
 - `--tab-start SECONDS` is **required with `--tab`**. It is on the tab's own
   clock, from the first imported bar. `--window` is seconds in the source
   recording. They are different clocks; do not copy one into the other.
-- Repeats, tied-in notes and non-standard parts are refused. `--allow-repeats`
+- Tab import refuses repeats, tied-in notes and non-standard parts; the
+  JAMS and MIDI importers assume standard tuning and do not detect a retune. `--allow-repeats`
   lets repeats through.
 - `--tier open` also needs `--url`, `--md5`, `--license`, `--attribution` and
   `--origin` (and they are refused on other tiers). `--audio` is the

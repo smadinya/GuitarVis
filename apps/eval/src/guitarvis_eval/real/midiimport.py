@@ -9,6 +9,9 @@ note whose onset is before `start` or at or after `end` is dropped, even if it
 sounds into the window; one crossing `end` is clipped to it. This importer is for
 `open`-tier data only, so its errors may name a track and a count, never a
 note value.
+
+Fret is derived as midi minus the standard-tuning open string, so a retuned
+recording is not detected: only a negative fret or one above 24 is refused.
 """
 
 import math

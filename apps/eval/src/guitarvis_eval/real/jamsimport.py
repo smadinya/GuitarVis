@@ -6,6 +6,9 @@ its notes into annotation entries. Fret is `midi - open string pitch`. Times
 are seconds from the start of the audio. A few EGSet12 notes run past
 `file_metadata.duration` by up to about 0.1 s: one that starts at or after the
 duration is dropped, one that ends after it is clipped to it.
+
+Fret is derived as midi minus the standard-tuning open string, so a retuned
+recording is not detected: only a negative fret or one above 24 is refused.
 """
 
 import math

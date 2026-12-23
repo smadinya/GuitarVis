@@ -9,6 +9,9 @@ here; `dev` runs are for tuning and are not committed. A file whose `dirty`
 field is `true` measured uncommitted code, and its name ends in `-dirty` so it
 never overwrites a clean run. Rerun from a clean tree before committing.
 
+Real-set results (`*-real-*`) carry the chord caveat in `eval/real/README.md`:
+their chord figures are computed against "no chord" and mean nothing.
+
 **This directory is deliberately not gitignored.** It looks generated. It is
 not disposable.
 

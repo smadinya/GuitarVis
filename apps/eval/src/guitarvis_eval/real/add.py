@@ -170,6 +170,11 @@ def _check_open(args: argparse.Namespace) -> JamsImport | MidiImport | None:
     missing = [k for k in _OPEN_FLAGS if not getattr(args, k)]
     if missing:
         raise AddError(f"--tier open needs --{missing[0]}")
+    if args.jams is not None and args.window[0] != 0:
+        raise AddError(
+            f"{args.id}: --jams times are file-relative and the importer has no "
+            "window: --window must start at 0"
+        )
     try:
         actual = md5_of(args.audio)
     except OSError as error:

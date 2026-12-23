@@ -1,7 +1,7 @@
 # Real-song Test Set — Design
 
 **Date:** 2026-12-22
-**Status:** Draft for review
+**Status:** Implemented for the open tier (PR #73); local and own excerpts pending (issue #68)
 **Issue:** [#40](https://github.com/smadinya/GuitarVis/issues/40)
 **Builds on:** [001-guitarvis-design](../001-guitarvis-design/spec.md),
 [010-tab-accuracy](../010-tab-accuracy/spec.md) (its
@@ -302,8 +302,11 @@ intervals and calibration apply unchanged.
 
 On GuitarSet, full mode feeds mono mic audio straight to transcription. On the
 real set, an excerpt whose `source` is `full_mix` goes through the worker's
-separation stage first, as production does. Solo and phone-mic excerpts skip it
-only if production would. Oracle mode (truth notes into the mapper) works for
+separation stage first, as production does. Solo and phone-mic excerpts skip it.
+**Deviation:** production separates every upload, but the runner separates only
+`full_mix` rows, so solo rows measure the transcriber on the raw recording.
+Separating clean solo guitar should cost close to nothing (#56), and Demucs is
+not deterministic (#29). Oracle mode (truth notes into the mapper) works for
 every tier without audio, as it does today.
 
 ### Separation quality
